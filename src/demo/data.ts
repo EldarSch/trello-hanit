@@ -110,6 +110,28 @@ export async function setAdmin(uid: string, on: boolean) {
   commit();
 }
 
+export const useRemoved = (_signedIn: boolean) =>
+  useLive<{ ids: string[]; names: Record<string, string> }>(() => {
+    const cfg = db.config as unknown as { removed?: string[]; removedNames?: Record<string, string> } | undefined;
+    return { ids: [...(cfg?.removed ?? [])], names: { ...(cfg?.removedNames ?? {}) } };
+  }, []);
+
+export async function removeMember(uid: string, name: string, _boardIds: string[]) {
+  const cfg = db.config as unknown as { removed?: string[]; removedNames?: Record<string, string>; admins: string[] };
+  cfg.removed = [...(cfg.removed ?? []), uid];
+  cfg.removedNames = { ...(cfg.removedNames ?? {}), [uid]: name };
+  cfg.admins = cfg.admins.filter((a) => a !== uid);
+  Object.values(db.cards).forEach((c) => (c.memberIds = (c.memberIds ?? []).filter((m) => m !== uid)));
+  delete db.users[uid];
+  commit();
+}
+
+export async function restoreMember(uid: string) {
+  const cfg = db.config as unknown as { removed?: string[] };
+  cfg.removed = (cfg.removed ?? []).filter((x) => x !== uid);
+  commit();
+}
+
 export async function setUserDepartment(uid: string, departmentId: string | null) {
   db.users[uid] = { ...db.users[uid], departmentId };
   commit();

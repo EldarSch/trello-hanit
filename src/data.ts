@@ -169,6 +169,39 @@ export async function ensureTeamConfig(uid: string) {
 
 export const saveDepartments = (departments: Department[]) => updateDoc(teamRef(), { departments });
 export const setAdmin = (uid: string, on: boolean) => updateDoc(teamRef(), { admins: on ? arrayUnion(uid) : arrayRemove(uid) });
+/** People an admin removed from the team (config/removed { uids }). They can no longer use the app. */
+export function useRemoved(signedIn: boolean) {
+  const [r, setR] = useState<{ ids: string[]; names: Record<string, string> }>({ ids: [], names: {} });
+  useEffect(() => {
+    if (!signedIn) return;
+    return onSnapshot(
+      doc(db, 'config', 'removed'),
+      (s) => setR({ ids: (s.data()?.uids as string[] | undefined) ?? [], names: (s.data()?.names as Record<string, string>) ?? {} }),
+      () => setR({ ids: [], names: {} }),
+    );
+  }, [signedIn]);
+  return r;
+}
+
+/** Admin: take a person out of the team, their tasks and the boards. */
+export async function removeMember(uid: string, name: string, boardIds: string[]) {
+  await setDoc(doc(db, 'config', 'removed'), { uids: arrayUnion(uid), names: { [uid]: name } }, { merge: true });
+  await updateDoc(teamRef(), { admins: arrayRemove(uid) }).catch(() => undefined);
+  for (const bid of boardIds) {
+    const snap = await getDocs(query(collection(db, 'boards', bid, 'cards'), where('memberIds', 'array-contains', uid)));
+    for (let i = 0; i < snap.docs.length; i += 400) {
+      const b = writeBatch(db);
+      snap.docs.slice(i, i + 400).forEach((d) => b.update(d.ref, { memberIds: arrayRemove(uid) }));
+      await b.commit();
+    }
+    await updateDoc(doc(db, 'boards', bid), { memberIds: arrayRemove(uid) }).catch(() => undefined);
+  }
+  await deleteDoc(doc(db, 'users', uid));
+}
+
+/** Admin: let a removed person back in (they write their name again on next sign-in). */
+export const restoreMember = (uid: string) => setDoc(doc(db, 'config', 'removed'), { uids: arrayRemove(uid) }, { merge: true });
+
 export const setUserDepartment = (uid: string, departmentId: string | null) =>
   updateDoc(doc(db, 'users', uid), { departmentId });
 

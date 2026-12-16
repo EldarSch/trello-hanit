@@ -6,8 +6,13 @@ service cloud.firestore {
     // `emails` (array of lowercase emails). While it does not exist, anyone
     // with a Google account can sign in.
     function signedIn() { return request.auth != null; }
+    // People an admin removed from the team (config/removed { uids }) are locked out.
+    function notRemoved() {
+      return !exists(/databases/$(database)/documents/config/removed) ||
+        !(request.auth.uid in get(/databases/$(database)/documents/config/removed).data.get('uids', []));
+    }
     function allowed() {
-      return signedIn() && (
+      return signedIn() && notRemoved() && (
         !exists(/databases/$(database)/documents/config/access) ||
         request.auth.token.email.lower() in get(/databases/$(database)/documents/config/access).data.emails
       );
@@ -18,6 +23,10 @@ service cloud.firestore {
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
     match /config/access {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /config/removed {
       allow read: if signedIn();
       allow write: if isAdmin();
     }

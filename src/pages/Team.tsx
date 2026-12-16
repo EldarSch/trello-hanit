@@ -2,14 +2,16 @@ import { brand } from '../brand';
 import { useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { dueGroup, useWs } from '../hooks';
-import { setAdmin, setUserDepartment } from '../data';
+import { removeMember, restoreMember, setAdmin, setUserDepartment, useRemoved } from '../data';
+import { ask } from '../dialogs';
 import { teamList } from '../team';
 import Avatar from '../components/Avatar';
 import TaskRow from '../components/TaskRow';
 
 export default function Team() {
   const { t } = useI18n();
-  const { cards, lists, users, team, isAdmin, deptById, user } = useWs();
+  const { cards, lists, users, team, isAdmin, deptById, user, boards } = useWs();
+  const removed = useRemoved(isAdmin);
   const [open, setOpen] = useState<string | null>(null);
 
   const people = useMemo(
@@ -106,6 +108,17 @@ export default function Team() {
                             {t.admin}
                           </label>
                         )}
+                        {p.id !== user?.uid && (
+                          <button
+                            className="btn danger small"
+                            onClick={() =>
+                              ask(t.confirmRemoveMember.replace('{name}', p.user.displayName)) &&
+                              removeMember(p.id, p.user.displayName, (boards ?? []).map((b) => b.id))
+                            }
+                          >
+                            {t.removeMember}
+                          </button>
+                        )}
                       </div>
                     )}
                     <div className="task-list">
@@ -118,6 +131,25 @@ export default function Team() {
           </div>
         </section>
       ))}
+      {isAdmin && removed.ids.length > 0 && (
+        <section className="team-group removed-group">
+          <h3 className="team-group-title">
+            {t.removedPeople}
+            <span className="pill">{removed.ids.length}</span>
+          </h3>
+          <p className="muted small">{t.removedHint}</p>
+          <div className="team-grid">
+            {removed.ids.map((id) => (
+              <div key={id} className="panel person removed-row">
+                <span className="grow">{removed.names[id] || id.slice(0, 6)}</span>
+                <button className="btn small" onClick={() => restoreMember(id)}>
+                  {t.restoreMember}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
