@@ -8,6 +8,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.png'],
+      // Never answer Firebase's own pages (the Google sign-in helper under /__/) with the app.
+      workbox: { navigateFallbackDenylist: [/^\/__\//] },
       manifest: {
         name: 'חנית - לוח משימות',
         short_name: 'חנית',

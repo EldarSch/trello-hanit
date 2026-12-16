@@ -43,6 +43,14 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   const [settings, setSettings] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState('');
+  const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null);
+  const undoTimer = useRef(0);
+  const offerUndo = (text: string, run: () => void) => {
+    clearTimeout(undoTimer.current);
+    setUndo({ text, run });
+    undoTimer.current = window.setTimeout(() => setUndo(null), 7000);
+  };
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
   const [searching, setSearching] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -109,20 +117,48 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
     const x = clientX(ev);
     if (x !== null) pointerX.current = x;
   };
-  const startEdgeScroll = () => {
+  const touchTarget = useRef<EventTarget | null>(null);
+  const startEdgeScroll = (target: EventTarget | null) => {
     cancelAnimationFrame(scrollRaf.current);
+    // Touch events keep going to the element the finger first touched, even after the card
+    // is re-rendered in another list and that element leaves the page. So listen on it too,
+    // or we lose track of the finger and the board keeps scrolling.
+    touchTarget.current = target;
+    target?.addEventListener('touchmove', trackPointer, { passive: true });
     window.addEventListener('touchmove', trackPointer, { passive: true, capture: true });
     window.addEventListener('mousemove', trackPointer, { passive: true, capture: true });
-    const step = () => {
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    let enteredAt = 0;
+    let lastJump = 0;
+    const step = (now: number) => {
       const el = canvasRef.current;
       const x = pointerX.current;
       if (el && x !== null) {
         const r = el.getBoundingClientRect();
-        const edge = Math.min(90, r.width * 0.18);
-        let v = 0;
-        if (x < r.left + edge) v = -Math.ceil(((r.left + edge - x) / edge) * 12);
-        else if (x > r.right - edge) v = Math.ceil(((x - (r.right - edge)) / edge) * 12);
-        if (v) el.scrollLeft += Math.max(-12, Math.min(12, v));
+        if (coarse) {
+          // Phones: hold the card at the edge and the board moves ONE list at a time,
+          // with a pause between jumps, so it is easy to stop on the list you want.
+          const edge = Math.min(48, r.width * 0.12);
+          const dir = x < r.left + edge ? -1 : x > r.right - edge ? 1 : 0;
+          if (!dir) enteredAt = 0;
+          else {
+            if (!enteredAt) enteredAt = now;
+            if (now - enteredAt > 280 && now - lastJump > 750) {
+              const col = el.querySelector('.list') as HTMLElement | null;
+              const gap = parseFloat(getComputedStyle(el).columnGap || '0') || 10;
+              const w = col ? col.getBoundingClientRect().width + gap : r.width * 0.8;
+              el.scrollBy({ left: dir * w, behavior: 'smooth' });
+              lastJump = now;
+              navigator.vibrate?.(8);
+            }
+          }
+        } else {
+          const edge = Math.min(90, r.width * 0.18);
+          let v = 0;
+          if (x < r.left + edge) v = -Math.ceil(((r.left + edge - x) / edge) * 10);
+          else if (x > r.right - edge) v = Math.ceil(((x - (r.right - edge)) / edge) * 10);
+          if (v) el.scrollLeft += Math.max(-10, Math.min(10, v));
+        }
       }
       scrollRaf.current = requestAnimationFrame(step);
     };
@@ -130,6 +166,8 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   };
   const stopEdgeScroll = () => {
     cancelAnimationFrame(scrollRaf.current);
+    touchTarget.current?.removeEventListener('touchmove', trackPointer);
+    touchTarget.current = null;
     window.removeEventListener('touchmove', trackPointer, { capture: true });
     window.removeEventListener('mousemove', trackPointer, { capture: true });
     pointerX.current = null;
@@ -139,7 +177,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   const onDragStart = (e: DragStartEvent) => {
     setActive(String(e.active.id));
     pointerX.current = clientX(e.activatorEvent);
-    startEdgeScroll();
+    startEdgeScroll(e.activatorEvent?.target ?? null);
     navigator.vibrate?.(15);
   };
 
@@ -171,7 +209,10 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
       const next = arrayMove(listOrder, oldIdx, newIdx);
       setListOrder(next);
       const posOf = (id?: string) => lists.find((l) => l.id === id)?.pos;
-      updateList(boardId, strip(aid), { pos: posBetween(posOf(next[newIdx - 1]), posOf(next[newIdx + 1])) });
+      const lid = strip(aid);
+      const oldPos = posOf(lid);
+      updateList(boardId, lid, { pos: posBetween(posOf(next[newIdx - 1]), posOf(next[newIdx + 1])) });
+      if (oldPos !== undefined) offerUndo(t.listMoved, () => updateList(boardId, lid, { pos: oldPos }));
       return;
     }
 
@@ -191,6 +232,9 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
     const before = cardMap[col[idx - 1]]?.pos;
     const after = cardMap[col[idx + 1]]?.pos;
     updateCard(boardId, cid, { listId, pos: posBetween(before, after) });
+    const prev = { listId: card.listId, pos: card.pos };
+    const toName = lists.find((l) => l.id === listId)?.title ?? '';
+    offerUndo(card.listId === listId ? t.cardMoved : `${t.cardMovedTo} "${toName}"`, () => updateCard(boardId, cid, prev));
   };
 
   if (board === undefined) return <div className="center-msg">{t.loading}</div>;
@@ -338,6 +382,21 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
         <CardModal card={openCard} board={board} lists={lists} users={users} onClose={() => go(`/b/${boardId}`)} />
       )}
       {settings && <BoardSettings board={board} users={users} onClose={() => setSettings(false)} />}
+      {undo && (
+        <div className="undo-toast" role="status">
+          <span dir="auto">{undo.text}</span>
+          <button
+            className="undo-btn"
+            onClick={() => {
+              undo.run();
+              clearTimeout(undoTimer.current);
+              setUndo(null);
+            }}
+          >
+            {t.undo}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

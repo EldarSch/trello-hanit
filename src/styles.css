@@ -521,3 +521,22 @@ button.picker-row:hover { background: color-mix(in srgb, var(--text) 6%, transpa
   .board-tile.new-form { grid-column: 1 / -1; }
   .btn, .add-btn { padding: 10px 12px; }
 }
+
+/* Undo toast after moving a card or list (like Google Calendar) */
+.undo-toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 900; display: flex; align-items: center; gap: 16px; max-width: min(92vw, 520px);
+  padding: 10px 10px 10px 18px; border-radius: 10px; background: #1b2638; color: #e8eef8;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.08);
+  animation: undo-in 0.18s ease-out; font-size: 0.95rem;
+}
+.undo-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo-btn {
+  flex: none; background: none; border: 0; color: #f5a524; font-weight: 700; font: inherit; font-weight: 700;
+  padding: 8px 12px; border-radius: 8px; cursor: pointer;
+}
+.undo-btn:hover, .undo-btn:active { background: rgba(245, 165, 36, 0.14); }
+@keyframes undo-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (max-width: 760px) {
+  .undo-toast { bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom)); }
+}
