@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { brand } from '../brand';
 import { useI18n } from '../i18n';
 import { go, type Page } from '../router';
@@ -21,15 +21,45 @@ const NAV: { page: Page; path: string; icon: IconName; key: 'navHome' | 'navMy' 
 export default function Shell({ page, badge, children }: Props) {
   const { t, lang } = useI18n();
   const active = page === 'board' || page === 'boards' ? 'home' : page;
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('navCollapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem('navCollapsed', c ? '0' : '1');
+      } catch {
+        /* ignore */
+      }
+      return !c;
+    });
   return (
-    <div className="shell" style={{ ['--sea' as string]: `url(${brand.background})` }}>
+    <div className={'shell' + (collapsed ? ' nav-collapsed' : '')} style={{ ['--sea' as string]: `url(${brand.background})` }}>
       <div className="sky" aria-hidden />
       <nav className="sidebar" aria-label="main">
         <div className="side-brand">
           <img src={brand.logo} alt="" />
         </div>
+        <button
+          className="nav-toggle"
+          onClick={toggle}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? t.navOpen : t.navCollapse}
+          title={collapsed ? t.navOpen : t.navCollapse}
+        >
+          <Icon name="chevron" size={20} stroke={2.5} />
+        </button>
         {NAV.map((n) => (
-          <button key={n.page} className={'nav-item' + (active === n.page ? ' on' : '')} onClick={() => go(n.path)}>
+          <button
+            key={n.page}
+            className={'nav-item' + (active === n.page ? ' on' : '')}
+            onClick={() => go(n.path)}
+            title={collapsed ? t[n.key] : undefined}
+          >
             <span className="nav-icon">
               <Icon name={n.icon} size={22} />
               {n.page === 'notifications' && badge > 0 && <span className="nav-badge">{badge > 99 ? '99+' : badge}</span>}
