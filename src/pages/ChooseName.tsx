@@ -7,13 +7,17 @@ import { unclaimedNames } from '../team';
 import type { AppUser } from '../types';
 import Avatar from '../components/Avatar';
 
-/** First sign-in: "Who are you?" Pick a name that came from Trello, or type a new one. */
+/**
+ * First sign-in: everyone writes their own name before entering (Eldar's ask).
+ * Only people who signed in and wrote a name are in the team.
+ * (If unclaimed Trello names exist, they can still be picked from a list.)
+ */
 export default function ChooseName({ users }: { users: Record<string, AppUser> }) {
   const { t, lang, toggle } = useI18n();
   const { user } = useAuth();
   const [q, setQ] = useState('');
   const [typing, setTyping] = useState(false);
-  const [name, setName] = useState(users[user!.uid]?.displayName || user?.displayName || '');
+  const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const names = useMemo(() => unclaimedNames(users), [users]);
