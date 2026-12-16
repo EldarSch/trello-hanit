@@ -1,0 +1,12 @@
+# Cloudflare Worker that sends the phone push notifications (free plan).
+# Deploy: npx wrangler deploy  (needs a Cloudflare login)
+name = "hanit-push"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "PUSH"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[triggers]
+crons = ["*/15 * * * *"]

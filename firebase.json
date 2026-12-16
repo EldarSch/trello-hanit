@@ -43,20 +43,6 @@
     },
     "ui": {
       "enabled": false
-    },
-    "functions": {
-      "port": 5001
     }
-  },
-  "functions": [
-    {
-      "source": "functions",
-      "codebase": "default",
-      "ignore": [
-        "node_modules",
-        ".git",
-        "*.log"
-      ]
-    }
-  ]
+  }
 }

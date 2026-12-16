@@ -6,7 +6,7 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     payload = {};
   }
-  const d = payload.data || payload.notification || {};
+  const d = payload.data || payload.notification || payload;
   event.waitUntil(
     (async () => {
       // The app is open and in front: it already shows the notification itself.

@@ -25,6 +25,7 @@ import { db, storage } from './firebase';
 import type { AppNotification, AppUser, Attachment, Board, BoardCard, Card, Comment, Department, Label, List, TeamConfig } from './types';
 import { DEFAULT_DEPARTMENTS, emptyTeam, resolveUsers } from './team';
 import { brand } from './brand';
+import { pushToTeammate } from './push';
 import type { ImportedBoard } from './trelloImport';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -524,6 +525,13 @@ export function useNotifications(userId: string | undefined) {
 }
 
 export async function sendNotification(toUid: string, n: Omit<AppNotification, 'id' | 'read' | 'createdAt'>) {
+  const clip = (s: string, k: number) => (s.length > k ? s.slice(0, k - 1) + '…' : s);
+  pushToTeammate(toUid, {
+    title: n.type === 'assigned' ? `${n.fromName} שייך/ה אותך למשימה` : `${n.fromName} הגיב/ה במשימה`,
+    body: n.type === 'comment' && n.text ? `${clip(n.cardTitle, 60)}: ${clip(n.text, 120)}` : clip(n.cardTitle, 160),
+    url: `/b/${n.boardId}/c/${n.cardId}`,
+    tag: `card-${n.cardId}`,
+  });
   await addDoc(collection(db, 'users', toUid, 'notifications'), { ...n, read: false, createdAt: Date.now() }).catch(
     (e) => console.warn('notification failed', e),
   );

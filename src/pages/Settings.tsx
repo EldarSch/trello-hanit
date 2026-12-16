@@ -140,14 +140,14 @@ function PushSettings() {
       </h3>
       <p className="muted small">{t.pushHint}</p>
       {state === 'off' && (
-        <button className="btn primary" disabled={busy} onClick={() => run(() => enablePush(user.uid))}>
+        <button className="btn primary" disabled={busy} onClick={() => run(() => enablePush())}>
           {t.pushEnable}
         </button>
       )}
       {state === 'on' && (
         <div className="row wrap">
           <span className="push-on">✓ {t.pushOn}</span>
-          <button className="btn" disabled={busy} onClick={() => run(() => disablePush(user.uid))}>
+          <button className="btn" disabled={busy} onClick={() => run(() => disablePush())}>
             {t.pushDisable}
           </button>
         </div>

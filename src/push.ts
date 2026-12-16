@@ -1,17 +1,18 @@
 /**
- * Phone push notifications (Firebase Cloud Messaging).
- * The device's token is saved under users/{uid}/pushTokens/{token}; the server
- * (functions/) sends a push for every new in-app notification and for due dates.
+ * Phone push notifications (standard Web Push, free).
+ * A small Cloudflare Worker (worker/worker.js) keeps each person's phone subscriptions and
+ * sends the pushes: when someone adds you to a card or comments on it, and before due dates.
+ * The app proves who you are with your Firebase sign-in token.
  * iPhone: only works after "Add to Home Screen" (iOS 16.4+).
  */
-import { deleteDoc, doc, setDoc } from 'firebase/firestore';
-import { app, db } from './firebase';
+import { auth } from './firebase';
+import type { BoardCard } from './types';
 
-const VAPID = import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined;
-const KEY = 'pushToken';
+const PUSH_URL = ((import.meta.env.VITE_PUSH_URL as string | undefined) || '').replace(/\/$/, '');
+const KEY = 'pushEndpoint';
 
-/** False until the project's web-push key is set (VITE_FIREBASE_VAPID_KEY). */
-export const pushConfigured = Boolean(VAPID);
+/** False until the worker address is set (VITE_PUSH_URL). */
+export const pushConfigured = Boolean(PUSH_URL);
 
 export type PushState = 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on';
 
@@ -19,53 +20,110 @@ const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.p
 const standalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 
+async function call(path: string, body: unknown) {
+  const token = await auth.currentUser?.getIdToken();
+  if (!PUSH_URL || !token) return null;
+  const r = await fetch(PUSH_URL + path, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    keepalive: true,
+  });
+  if (!r.ok) throw new Error(path + ' ' + r.status);
+  return r.json();
+}
+
+const b64ToBytes = (s: string) => {
+  const raw = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+
 export async function pushState(): Promise<PushState> {
   if (isIOS() && !standalone()) return 'needs-install';
-  if (!VAPID || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
-  const { isSupported } = await import('firebase/messaging');
-  if (!(await isSupported().catch(() => false))) return 'unsupported';
+  if (!PUSH_URL || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
-  return Notification.permission === 'granted' && localStorage.getItem(KEY) ? 'on' : 'off';
-}
-
-async function saveToken(uid: string) {
-  const { getMessaging, getToken } = await import('firebase/messaging');
+  if (Notification.permission !== 'granted') return 'off';
   const reg = await navigator.serviceWorker.ready;
-  const token = await getToken(getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg });
-  if (!token) throw new Error('no token');
-  const old = localStorage.getItem(KEY);
-  if (old && old !== token) await deleteDoc(doc(db, 'users', uid, 'pushTokens', old)).catch(() => undefined);
-  await setDoc(doc(db, 'users', uid, 'pushTokens', token), {
-    token,
-    device: navigator.userAgent.slice(0, 180),
-    updatedAt: Date.now(),
-  });
-  localStorage.setItem(KEY, token);
+  return (await reg.pushManager.getSubscription()) ? 'on' : 'off';
 }
 
-export async function enablePush(uid: string): Promise<PushState> {
+async function subscribe() {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  const { publicKey } = await (await fetch(PUSH_URL + '/key')).json();
+  const key = b64ToBytes(publicKey);
+  // a subscription made with another server key must be replaced
+  const cur = sub?.options?.applicationServerKey;
+  if (sub && cur && new Uint8Array(cur).join() !== key.join()) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await call('/subscribe', { subscription: sub.toJSON() });
+  localStorage.setItem(KEY, sub.endpoint);
+}
+
+export async function enablePush(): Promise<PushState> {
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
-  await saveToken(uid);
+  await subscribe();
   return 'on';
 }
 
-export async function disablePush(uid: string): Promise<PushState> {
-  const token = localStorage.getItem(KEY);
-  localStorage.removeItem(KEY);
-  if (token) {
-    await deleteDoc(doc(db, 'users', uid, 'pushTokens', token)).catch(() => undefined);
-    const { getMessaging, deleteToken } = await import('firebase/messaging');
-    await deleteToken(getMessaging(app)).catch(() => undefined);
+export async function disablePush(): Promise<PushState> {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (sub) {
+    await call('/unsubscribe', { endpoint: sub.endpoint }).catch(() => undefined);
+    await sub.unsubscribe().catch(() => undefined);
   }
+  localStorage.removeItem(KEY);
   return 'off';
 }
 
-/** On app start: tokens can change, keep the saved one fresh. */
-export async function refreshPush(uid: string) {
+/** On app start: make sure the server still has this phone (subscriptions can change). */
+export async function refreshPush() {
   try {
-    if ((await pushState()) === 'on') await saveToken(uid);
+    if ((await pushState()) !== 'on') return;
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub && sub.endpoint !== localStorage.getItem(KEY)) await subscribe();
   } catch (e) {
     console.warn('push refresh failed', e);
   }
+}
+
+/** Ask the server to push a notification to a teammate's phones (best effort). */
+export function pushToTeammate(to: string, msg: { title: string; body: string; url: string; tag?: string }) {
+  if (!pushConfigured || to.startsWith('trello_')) return;
+  call('/notify', { to, ...msg }).catch((e) => console.warn('push notify failed', e));
+}
+
+/** Keep the server's list of upcoming due dates in step with the boards. */
+let lastSent = '';
+export function syncReminders(cards: BoardCard[]) {
+  if (!pushConfigured) return;
+  const now = Date.now();
+  const items = cards
+    .filter(
+      (c) =>
+        c.dueDate &&
+        c.dueDate > now - 3600e3 &&
+        c.dueDate < now + 60 * 24 * 3600e3 &&
+        !c.completed &&
+        !c.dueComplete &&
+        !c.archived &&
+        (c.memberIds ?? []).some((m) => !m.startsWith('trello_')),
+    )
+    .map((c) => ({ id: c.id, boardId: c.boardId, title: c.title, dueDate: c.dueDate, memberIds: c.memberIds.filter((m) => !m.startsWith('trello_')) }))
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
+  const sig = JSON.stringify(items);
+  if (sig === lastSent || sig === localStorage.getItem('remindersSig')) return;
+  lastSent = sig;
+  call('/reminders', { items })
+    .then(() => localStorage.setItem('remindersSig', sig))
+    .catch((e) => {
+      lastSent = '';
+      console.warn('reminders sync failed', e);
+    });
 }

@@ -7,4 +7,3 @@ dist
 .firebaserc
 dist-demo
 src/demo/*.local.json
-functions/node_modules

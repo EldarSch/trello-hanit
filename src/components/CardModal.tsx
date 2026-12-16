@@ -189,7 +189,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
                 <input
                   type="datetime-local"
                   value={card.dueDate ? toLocalInput(card.dueDate) : ''}
-                  onChange={(e) => save({ dueDate: e.target.value ? new Date(e.target.value).getTime() : null, pushReminded: {} })}
+                  onChange={(e) => save({ dueDate: e.target.value ? new Date(e.target.value).getTime() : null })}
                 />
                 {card.dueDate && due !== 'normal' && (
                   <span className={`badge due-${due}`}>

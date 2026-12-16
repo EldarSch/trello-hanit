@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './auth';
 import { brand } from './brand';
-import { refreshPush } from './push';
+import { refreshPush, syncReminders } from './push';
 import { ensureTeamConfig, useAllCards, useAllLists, useBoards, useNotifications, useTeamConfig, useUsers } from './data';
 import type { Board, BoardCard } from './types';
 
@@ -68,8 +68,14 @@ export function useWorkspace() {
     if (uid && team.missing) ensureTeamConfig(uid).catch(() => undefined);
   }, [uid, team.missing]);
   useEffect(() => {
-    if (uid) refreshPush(uid);
+    if (uid) refreshPush();
   }, [uid]);
+  // keep the push server's list of due dates up to date (quietly, after edits settle)
+  useEffect(() => {
+    if (!uid || !cards.length) return;
+    const t = window.setTimeout(() => syncReminders(cards), 4000);
+    return () => clearTimeout(t);
+  }, [uid, cards]);
   // Departments switched off: behave as if there are none (data stays in place)
   const deptById = useMemo(
     () => (brand.features.departments ? Object.fromEntries(team.departments.map((d) => [d.id, d])) : {}),
