@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import { go, type Page } from '../router';
 import Icon, { type IconName } from './Icon';
 import { useWs } from '../hooks';
+import UndoToast from './UndoToast';
 
 interface Props {
   page: Page;
@@ -116,6 +117,7 @@ export default function Shell({ page, badge, children }: Props) {
       <div className="main" ref={mainRef}>
         {children}
       </div>
+      <UndoToast />
     </div>
   );
 }

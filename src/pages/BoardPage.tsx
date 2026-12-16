@@ -33,7 +33,7 @@ import BoardSwitcher from '../components/BoardSwitcher';
 import Icon from '../components/Icon';
 import { useWs } from '../hooks';
 import { brand } from '../brand';
-import { onUndoOffer } from '../undo';
+import { offerUndo } from '../undo';
 import { logActivity } from '../activity';
 
 const strip = (id: string) => id.split(':')[1];
@@ -51,15 +51,6 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   const [showArchive, setShowArchive] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState('');
-  const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null);
-  const undoTimer = useRef(0);
-  const offerUndo = (text: string, run: () => void) => {
-    clearTimeout(undoTimer.current);
-    setUndo({ text, run });
-    undoTimer.current = window.setTimeout(() => setUndo(null), 7000);
-  };
-  useEffect(() => onUndoOffer((o) => offerUndo(o.text, o.run)), []);
-  useEffect(() => () => clearTimeout(undoTimer.current), []);
   const [searching, setSearching] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -420,21 +411,6 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
       )}
       {showArchive && <ArchiveModal boardId={boardId} lists={lists} onClose={() => setShowArchive(false)} />}
       {settings && <BoardSettings board={board} users={users} onClose={() => setSettings(false)} />}
-      {undo && (
-        <div className="undo-toast" role="status">
-          <span dir="auto">{undo.text}</span>
-          <button
-            className="undo-btn"
-            onClick={() => {
-              undo.run();
-              clearTimeout(undoTimer.current);
-              setUndo(null);
-            }}
-          >
-            {t.undo}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

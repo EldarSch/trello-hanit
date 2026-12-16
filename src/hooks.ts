@@ -42,7 +42,7 @@ export function setMainBoard(id: string) {
 export type DueGroup = 'overdue' | 'soon' | 'later' | 'none' | 'done';
 
 export function dueGroup(c: BoardCard, listTitle?: string): DueGroup {
-  if (c.dueComplete || isDoneList(listTitle)) return 'done';
+  if (c.completed || c.dueComplete || isDoneList(listTitle)) return 'done';
   if (!c.dueDate) return 'none';
   const diff = c.dueDate - Date.now();
   if (diff < 0) return 'overdue';

@@ -32,7 +32,7 @@ interface Props {
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
 /** The round "done" button at the start of a card title */
-function DoneCircle({ checked, onToggle, label }: { checked: boolean; onToggle?: () => void; label: string }) {
+export function DoneCircle({ checked, onToggle, label }: { checked: boolean; onToggle?: () => void; label: string }) {
   return (
     <button
       type="button"
