@@ -1,0 +1,271 @@
+import { useEffect, useState } from 'react';
+import {
+  addDoc,
+  arrayRemove,
+  arrayUnion,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  increment,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import { db, storage } from './firebase';
+import type { AppUser, Attachment, Board, Card, Comment, Label, List } from './types';
+import { brand } from './brand';
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+/** Position between two neighbours (fractional indexing). */
+export function posBetween(before?: number, after?: number) {
+  if (before === undefined && after === undefined) return 65536;
+  if (before === undefined) return after! / 2;
+  if (after === undefined) return before + 65536;
+  return (before + after) / 2;
+}
+
+/* ---------------- live subscriptions ---------------- */
+
+export function useBoards(userId: string | undefined) {
+  const [boards, setBoards] = useState<Board[] | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    const q = query(collection(db, 'boards'), where('memberIds', 'array-contains', userId));
+    return onSnapshot(
+      q,
+      (s) => {
+        const list = s.docs.map((d) => ({ id: d.id, ...d.data() }) as Board);
+        list.sort((a, b) => (b.createdAt?.toMillis() ?? Date.now()) - (a.createdAt?.toMillis() ?? Date.now()));
+        setBoards(list);
+      },
+      (e) => {
+        console.error(e);
+        setBoards([]);
+      },
+    );
+  }, [userId]);
+  return boards;
+}
+
+export function useBoard(boardId: string) {
+  const [board, setBoard] = useState<Board | null | undefined>(undefined);
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, 'boards', boardId),
+        (d) => setBoard(d.exists() ? ({ id: d.id, ...d.data() } as Board) : null),
+        () => setBoard(null),
+      ),
+    [boardId],
+  );
+  return board;
+}
+
+export function useLists(boardId: string) {
+  const [lists, setLists] = useState<List[]>([]);
+  useEffect(
+    () =>
+      onSnapshot(query(collection(db, 'boards', boardId, 'lists'), orderBy('pos')), (s) =>
+        setLists(s.docs.map((d) => ({ id: d.id, ...d.data() }) as List).filter((l) => !l.archived)),
+      ),
+    [boardId],
+  );
+  return lists;
+}
+
+export function useCards(boardId: string) {
+  const [cards, setCards] = useState<Card[]>([]);
+  useEffect(
+    () =>
+      onSnapshot(query(collection(db, 'boards', boardId, 'cards'), orderBy('pos')), (s) =>
+        setCards(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Card).filter((c) => !c.archived)),
+      ),
+    [boardId],
+  );
+  return cards;
+}
+
+export function useComments(boardId: string, cardId: string) {
+  const [comments, setComments] = useState<Comment[]>([]);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(db, 'boards', boardId, 'cards', cardId, 'comments'), orderBy('createdAt', 'desc')),
+        (s) => setComments(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Comment)),
+      ),
+    [boardId, cardId],
+  );
+  return comments;
+}
+
+export function useUsers() {
+  const [users, setUsers] = useState<Record<string, AppUser>>({});
+  useEffect(
+    () =>
+      onSnapshot(collection(db, 'users'), (s) => {
+        const map: Record<string, AppUser> = {};
+        s.docs.forEach((d) => (map[d.id] = d.data() as AppUser));
+        setUsers(map);
+      }),
+    [],
+  );
+  return users;
+}
+
+/* ---------------- boards ---------------- */
+
+const defaultLabels = (): Label[] =>
+  brand.labelColors.slice(0, 6).map((color) => ({ id: uid(), name: '', color }));
+
+export async function createBoard(title: string, color: string, ownerId: string) {
+  const r = await addDoc(collection(db, 'boards'), {
+    title,
+    color,
+    ownerId,
+    memberIds: [ownerId],
+    labels: defaultLabels(),
+    createdAt: serverTimestamp(),
+  });
+  return r.id;
+}
+
+export const updateBoard = (boardId: string, data: Partial<Omit<Board, 'id'>>) =>
+  updateDoc(doc(db, 'boards', boardId), data);
+
+export const addBoardMember = (boardId: string, userId: string) =>
+  updateDoc(doc(db, 'boards', boardId), { memberIds: arrayUnion(userId) });
+
+export const removeBoardMember = (boardId: string, userId: string) =>
+  updateDoc(doc(db, 'boards', boardId), { memberIds: arrayRemove(userId) });
+
+export async function deleteBoard(boardId: string) {
+  const cards = await getDocs(collection(db, 'boards', boardId, 'cards'));
+  for (const c of cards.docs) await deleteCard(boardId, { id: c.id, ...c.data() } as Card);
+  const lists = await getDocs(collection(db, 'boards', boardId, 'lists'));
+  const b = writeBatch(db);
+  lists.docs.forEach((l) => b.delete(l.ref));
+  b.delete(doc(db, 'boards', boardId));
+  await b.commit();
+}
+
+/* ---------------- lists ---------------- */
+
+export const createList = (boardId: string, title: string, pos: number) =>
+  addDoc(collection(db, 'boards', boardId, 'lists'), { title, pos, archived: false });
+
+export const updateList = (boardId: string, listId: string, data: Partial<Omit<List, 'id'>>) =>
+  updateDoc(doc(db, 'boards', boardId, 'lists', listId), data);
+
+export async function deleteList(boardId: string, listId: string, cards: Card[]) {
+  for (const c of cards.filter((c) => c.listId === listId)) await deleteCard(boardId, c);
+  await deleteDoc(doc(db, 'boards', boardId, 'lists', listId));
+}
+
+/* ---------------- cards ---------------- */
+
+export const createCard = (boardId: string, listId: string, title: string, pos: number, createdBy: string) =>
+  addDoc(collection(db, 'boards', boardId, 'cards'), {
+    listId,
+    title,
+    description: '',
+    pos,
+    labelIds: [],
+    memberIds: [],
+    dueDate: null,
+    dueComplete: false,
+    checklists: [],
+    attachments: [],
+    commentCount: 0,
+    coverColor: null,
+    archived: false,
+    createdBy,
+    createdAt: serverTimestamp(),
+  });
+
+export const updateCard = (boardId: string, cardId: string, data: Partial<Omit<Card, 'id'>>) =>
+  updateDoc(doc(db, 'boards', boardId, 'cards', cardId), data);
+
+export async function deleteCard(boardId: string, card: Card) {
+  await Promise.all(
+    (card.attachments || []).map((a) => deleteObject(ref(storage, a.path)).catch(() => undefined)),
+  );
+  const comments = await getDocs(collection(db, 'boards', boardId, 'cards', card.id, 'comments'));
+  const b = writeBatch(db);
+  comments.docs.forEach((c) => b.delete(c.ref));
+  b.delete(doc(db, 'boards', boardId, 'cards', card.id));
+  await b.commit();
+}
+
+/* ---------------- comments ---------------- */
+
+export async function addComment(
+  boardId: string,
+  cardId: string,
+  text: string,
+  author: { uid: string; displayName: string | null; photoURL: string | null },
+) {
+  await addDoc(collection(db, 'boards', boardId, 'cards', cardId, 'comments'), {
+    text,
+    authorId: author.uid,
+    authorName: author.displayName || '',
+    authorPhoto: author.photoURL || null,
+    createdAt: serverTimestamp(),
+  });
+  await updateDoc(doc(db, 'boards', boardId, 'cards', cardId), { commentCount: increment(1) });
+}
+
+export async function deleteComment(boardId: string, cardId: string, commentId: string) {
+  await deleteDoc(doc(db, 'boards', boardId, 'cards', cardId, 'comments', commentId));
+  await updateDoc(doc(db, 'boards', boardId, 'cards', cardId), { commentCount: increment(-1) });
+}
+
+/* ---------------- attachments ---------------- */
+
+export const MAX_UPLOAD_MB = 20;
+
+export function uploadAttachment(
+  boardId: string,
+  card: Card,
+  file: File,
+  userId: string,
+  onProgress: (pct: number) => void,
+) {
+  const id = uid();
+  const safeName = file.name.replace(/[^\p{L}\p{N}._-]+/gu, '_');
+  const path = `boards/${boardId}/cards/${card.id}/${id}-${safeName}`;
+  const task = uploadBytesResumable(ref(storage, path), file, { contentType: file.type });
+  return new Promise<void>((resolve, reject) => {
+    task.on(
+      'state_changed',
+      (s) => onProgress(Math.round((s.bytesTransferred / s.totalBytes) * 100)),
+      reject,
+      async () => {
+        const url = await getDownloadURL(task.snapshot.ref);
+        const att: Attachment = {
+          id,
+          name: file.name,
+          url,
+          path,
+          contentType: file.type,
+          size: file.size,
+          uploadedBy: userId,
+          uploadedAt: Date.now(),
+        };
+        await updateDoc(doc(db, 'boards', boardId, 'cards', card.id), { attachments: arrayUnion(att) });
+        resolve();
+      },
+    );
+  });
+}
+
+export async function removeAttachment(boardId: string, card: Card, att: Attachment) {
+  await deleteObject(ref(storage, att.path)).catch(() => undefined);
+  await updateCard(boardId, card.id, { attachments: card.attachments.filter((a) => a.id !== att.id) });
+}

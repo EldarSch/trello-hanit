@@ -1,0 +1,14 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /boards/{boardId}/{rest=**} {
+      function isMember() {
+        return request.auth != null &&
+          request.auth.uid in firestore.get(/databases/(default)/documents/boards/$(boardId)).data.memberIds;
+      }
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.size < 20 * 1024 * 1024;
+      allow delete: if isMember();
+    }
+  }
+}

@@ -1,0 +1,82 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export interface AppUser {
+  uid: string;
+  displayName: string;
+  email: string;
+  photoURL?: string | null;
+}
+
+export interface Label {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface Board {
+  id: string;
+  title: string;
+  color: string;
+  ownerId: string;
+  memberIds: string[];
+  labels: Label[];
+  createdAt?: Timestamp;
+}
+
+export interface List {
+  id: string;
+  title: string;
+  pos: number;
+  archived?: boolean;
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface Checklist {
+  id: string;
+  title: string;
+  items: ChecklistItem[];
+}
+
+export interface Attachment {
+  id: string;
+  name: string;
+  url: string;
+  path: string;
+  contentType: string;
+  size: number;
+  uploadedBy: string;
+  uploadedAt: number;
+}
+
+export interface Card {
+  id: string;
+  listId: string;
+  title: string;
+  description: string;
+  pos: number;
+  labelIds: string[];
+  memberIds: string[];
+  dueDate: number | null; // ms since epoch
+  dueComplete: boolean;
+  checklists: Checklist[];
+  attachments: Attachment[];
+  commentCount: number;
+  coverColor?: string | null;
+  archived?: boolean;
+  createdBy: string;
+  createdAt?: Timestamp;
+}
+
+export interface Comment {
+  id: string;
+  text: string;
+  authorId: string;
+  authorName: string;
+  authorPhoto?: string | null;
+  createdAt?: Timestamp;
+}
