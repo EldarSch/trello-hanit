@@ -7,6 +7,7 @@ import {
   deleteComment,
   MAX_UPLOAD_MB,
   removeAttachment,
+  toggleCardArray,
   uid,
   updateCard,
   uploadAttachment,
@@ -51,7 +52,8 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
     if (!editingDesc) setDesc(card.description);
   }, [card.description, editingDesc]);
 
-  const toggleIn = (arr: string[] = [], id: string) => (arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
+  const toggle = (field: 'labelIds' | 'memberIds', id: string) =>
+    toggleCardArray(board.id, card.id, field, id, !card[field]?.includes(id));
 
   const setChecklists = (fn: (cls: Checklist[]) => Checklist[]) => save({ checklists: fn(card.checklists || []) });
 
@@ -163,7 +165,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
                   <button
                     key={u.uid}
                     className={'picker-row' + (card.memberIds?.includes(u.uid) ? ' on' : '')}
-                    onClick={() => save({ memberIds: toggleIn(card.memberIds, u.uid) })}
+                    onClick={() => toggle('memberIds', u.uid)}
                   >
                     <Avatar user={u} size={26} /> <span>{u.displayName}</span>
                     {card.memberIds?.includes(u.uid) && <span className="check">✓</span>}
@@ -177,7 +179,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
                 <button
                   key={l.id}
                   className={'picker-row' + (card.labelIds?.includes(l.id) ? ' on' : '')}
-                  onClick={() => save({ labelIds: toggleIn(card.labelIds, l.id) })}
+                  onClick={() => toggle('labelIds', l.id)}
                 >
                   <span className="label-pill grow" style={{ background: l.color }}>
                     {l.name || ' '}
@@ -223,7 +225,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
               </div>
             </div>
           ) : (
-            <div className={'desc' + (card.description ? '' : ' empty')} onClick={() => setEditingDesc(true)}>
+            <div dir="auto" className={'desc' + (card.description ? '' : ' empty')} onClick={() => setEditingDesc(true)}>
               {card.description || t.descriptionPlaceholder}
             </div>
           )}
@@ -353,7 +355,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
                     <b>{c.authorName}</b>{' '}
                     <span className="muted small">{c.createdAt ? formatDate(c.createdAt.toMillis(), lang, true) : t.justNow}</span>
                   </div>
-                  <div className="comment-body">{c.text}</div>
+                  <div className="comment-body" dir="auto">{c.text}</div>
                   {c.authorId === user?.uid && (
                     <button className="link-btn" onClick={() => deleteComment(board.id, card.id, c.id)}>
                       {t.delete}

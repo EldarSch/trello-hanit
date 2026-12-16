@@ -74,6 +74,7 @@ export function useLists(boardId: string) {
     () =>
       onSnapshot(query(collection(db, 'boards', boardId, 'lists'), orderBy('pos')), (s) =>
         setLists(s.docs.map((d) => ({ id: d.id, ...d.data() }) as List).filter((l) => !l.archived)),
+        () => setLists([]),
       ),
     [boardId],
   );
@@ -86,6 +87,7 @@ export function useCards(boardId: string) {
     () =>
       onSnapshot(query(collection(db, 'boards', boardId, 'cards'), orderBy('pos')), (s) =>
         setCards(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Card).filter((c) => !c.archived)),
+        () => setCards([]),
       ),
     [boardId],
   );
@@ -99,6 +101,7 @@ export function useComments(boardId: string, cardId: string) {
       onSnapshot(
         query(collection(db, 'boards', boardId, 'cards', cardId, 'comments'), orderBy('createdAt', 'desc')),
         (s) => setComments(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Comment)),
+        () => setComments([]),
       ),
     [boardId, cardId],
   );
@@ -113,7 +116,7 @@ export function useUsers() {
         const map: Record<string, AppUser> = {};
         s.docs.forEach((d) => (map[d.id] = d.data() as AppUser));
         setUsers(map);
-      }),
+      }, () => setUsers({})),
     [],
   );
   return users;
@@ -191,6 +194,10 @@ export const createCard = (boardId: string, listId: string, title: string, pos: 
 
 export const updateCard = (boardId: string, cardId: string, data: Partial<Omit<Card, 'id'>>) =>
   updateDoc(doc(db, 'boards', boardId, 'cards', cardId), data);
+
+/** Add/remove an id in one of the card's array fields without overwriting concurrent edits. */
+export const toggleCardArray = (boardId: string, cardId: string, field: 'labelIds' | 'memberIds', id: string, on: boolean) =>
+  updateDoc(doc(db, 'boards', boardId, 'cards', cardId), { [field]: on ? arrayUnion(id) : arrayRemove(id) });
 
 export async function deleteCard(boardId: string, card: Card) {
   await Promise.all(

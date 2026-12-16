@@ -67,6 +67,7 @@ const he = {
   inList: 'ברשימה',
   moveTo: 'העברה לרשימה',
   editTitle: 'עריכת כותרת',
+  notFound: 'הלוח לא נמצא, או שאין לך גישה אליו.',
 };
 
 const en: typeof he = {
@@ -134,6 +135,7 @@ const en: typeof he = {
   inList: 'in list',
   moveTo: 'Move to list',
   editTitle: 'Edit title',
+  notFound: "Board not found, or you don't have access.",
 };
 
 export type Strings = typeof he;

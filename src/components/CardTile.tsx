@@ -39,7 +39,7 @@ export function CardFace({ card, board, users }: Omit<Props, 'onOpen' | 'overlay
           ))}
         </div>
       )}
-      <div className="card-title">{card.title}</div>
+      <div className="card-title" dir="auto">{card.title}</div>
       <div className="badges">
         {card.dueDate && (
           <span className={`badge due-${due}`}>

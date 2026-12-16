@@ -34,11 +34,19 @@ npm run dev
 
 ואז פותחים את הכתובת שמופיעה (בדרך כלל <http://localhost:5173>).
 
+### הרצה בלי פרויקט Firebase (אמולטור מקומי)
+
+לפיתוח ובדיקות אפשר להריץ הכול על המחשב, בלי חשבון Firebase (דרוש Java 21 ומעלה):
+
+```bash
+npm run emulators      # בחלון אחד: Auth + Firestore + Storage מקומיים, עם חוקי האבטחה
+npm run dev:emu        # בחלון שני: האפליקציה מחוברת לאמולטור
+```
+
 ## העלאה לאוויר (Firebase Hosting)
 
 ```bash
-npm install -g firebase-tools
-firebase login
+npx firebase login
 cp .firebaserc.example .firebaserc   # ומחליפים את YOUR-FIREBASE-PROJECT-ID במזהה הפרויקט
 npm run deploy                        # בונה ומעלה: האתר, חוקי Firestore וחוקי Storage
 ```
@@ -85,3 +93,4 @@ boards/{boardId}/cards/{cardId}/comments/{id}
 | `npm run dev` | שרת פיתוח |
 | `npm run build` | בדיקת טיפוסים ובנייה לתיקייה `dist` |
 | `npm run deploy` | בנייה והעלאה ל־Firebase |
+| `npm run emulators` / `npm run dev:emu` | הרצה מקומית מול אמולטור Firebase |

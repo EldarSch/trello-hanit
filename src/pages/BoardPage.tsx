@@ -135,7 +135,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   if (board === null) {
     return (
       <div className="center-msg">
-        <p>404</p>
+        <p>{t.notFound}</p>
         <button className="btn" onClick={() => go('/')}>
           {t.back}
         </button>
