@@ -5,6 +5,7 @@ import anchor from '../assets/anchor.webp';
 import { useI18n } from '../i18n';
 import { go, type Page } from '../router';
 import Icon, { type IconName } from './Icon';
+import { useWs } from '../hooks';
 
 interface Props {
   page: Page;
@@ -23,6 +24,7 @@ const NAV: { page: Page; path: string; icon: IconName; key: 'navHome' | 'navMy' 
 
 export default function Shell({ page, badge, children }: Props) {
   const { t, lang } = useI18n();
+  const isAdmin = Boolean(useWs()?.isAdmin);
   const active = page === 'board' || page === 'boards' ? 'home' : page;
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -95,7 +97,7 @@ export default function Shell({ page, badge, children }: Props) {
         >
           <Icon name="chevron" size={20} stroke={2.5} />
         </button>
-        {NAV.map((n) => (
+        {NAV.filter((n) => n.page !== 'activity' || isAdmin).map((n) => (
           <button
             key={n.page}
             className={'nav-item' + (active === n.page ? ' on' : '')}

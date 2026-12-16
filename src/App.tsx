@@ -49,7 +49,7 @@ function SignedIn() {
   if (page === 'board' && boardId) content = <BoardPage key={boardId} boardId={boardId} openCardId={cardId} />;
   else if (page === 'my') content = <MyTasks />;
   else if (page === 'team') content = <Team />;
-  else if (page === 'activity') content = <ActivityPage />;
+  else if (page === 'activity' && ws.isAdmin) content = <ActivityPage />;
   else if (page === 'notifications') content = <Notifications />;
   else if (page === 'settings') content = <Settings />;
   else if (page === 'boards' || (ws.boards && !main)) content = <Boards />;
