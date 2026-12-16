@@ -8,7 +8,7 @@ export default function Login() {
   const { t, lang, toggle } = useI18n();
   const [err, setErr] = useState('');
   return (
-    <div className="shell" style={{ ['--sea' as string]: `url(${brand.background})` }}>
+    <div className="shell" style={{ ['--sea' as string]: `url(${brand.background})`, ['--side-w' as string]: '0px' }}>
       <div className="sky" aria-hidden />
       <div className="login">
         <button className="glass-btn lang-corner" onClick={toggle}>

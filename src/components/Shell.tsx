@@ -1,5 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { brand } from '../brand';
+import plate from '../assets/header-plate.webp';
+import anchor from '../assets/anchor.webp';
 import { useI18n } from '../i18n';
 import { go, type Page } from '../router';
 import Icon, { type IconName } from './Icon';
@@ -28,6 +30,27 @@ export default function Shell({ page, badge, children }: Props) {
       return false;
     }
   });
+  // Scrolling a list (or a page) down hides the big header, so more tasks fit.
+  const mainRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const last = new WeakMap<EventTarget, number>();
+    const onScroll = (e: Event) => {
+      const t = e.target as HTMLElement;
+      if (!t || typeof t.scrollTop !== 'number') return;
+      const prev = last.get(t) ?? 0;
+      const top = t.scrollTop;
+      if (top === prev) return; // horizontal scrolling: ignore
+      last.set(t, top);
+      if (top > 24 && top > prev) setCompact(true);
+      else if (top < 6) setCompact(false);
+    };
+    el.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => el.removeEventListener('scroll', onScroll, { capture: true });
+  }, []);
+  useEffect(() => setCompact(false), [page]);
   const toggle = () =>
     setCollapsed((c) => {
       try {
@@ -38,12 +61,19 @@ export default function Shell({ page, badge, children }: Props) {
       return !c;
     });
   return (
-    <div className={'shell' + (collapsed ? ' nav-collapsed' : '')} style={{ ['--sea' as string]: `url(${brand.background})` }}>
+    <div
+      className={'shell' + (collapsed ? ' nav-collapsed' : '') + (compact ? ' compact' : '')}
+      style={{ ['--sea' as string]: `url(${brand.background})` }}
+    >
       <div className="sky" aria-hidden />
+      <header className="brand-band">
+        <div className="band-rail" aria-hidden />
+        <img className="band-plate" src={plate} alt="" aria-hidden />
+        <h1 className="sr-only">
+          {brand.title[lang]} - {t.slogan}
+        </h1>
+      </header>
       <nav className="sidebar" aria-label="main">
-        <div className="side-brand">
-          <img src={brand.logo} alt="" />
-        </div>
         <button
           className="nav-toggle"
           onClick={toggle}
@@ -67,22 +97,9 @@ export default function Shell({ page, badge, children }: Props) {
             <span className="nav-label">{t[n.key]}</span>
           </button>
         ))}
-        <div className="side-anchor" aria-hidden>
-          <Icon name="anchor" size={64} stroke={1.6} />
-        </div>
+        <img className="side-anchor" src={anchor} alt="" aria-hidden />
       </nav>
-      <div className="main">
-        <header className="brand-band">
-          <div className="band-steel start" aria-hidden />
-          <div className="band-center">
-            <img className="band-shield" src={brand.logo} alt={brand.appName[lang]} />
-            <div className="band-text">
-              <h1 className="band-title">{brand.title[lang]}</h1>
-              <div className="band-slogan">{t.slogan}</div>
-            </div>
-          </div>
-          <div className="band-steel end" aria-hidden />
-        </header>
+      <div className="main" ref={mainRef}>
         {children}
       </div>
     </div>
