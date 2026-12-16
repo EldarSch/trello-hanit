@@ -3,6 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import type { AppUser, Board, Card } from '../types';
 import { formatDate, useI18n } from '../i18n';
 import Avatar from './Avatar';
+import Icon from './Icon';
 
 export function dueState(card: Card): 'done' | 'overdue' | 'soon' | 'normal' {
   if (!card.dueDate) return 'normal';
@@ -17,47 +18,77 @@ interface Props {
   card: Card;
   board: Board;
   users: Record<string, AppUser>;
+  done?: boolean;
   onOpen?: () => void;
-  overlay?: boolean;
 }
 
-export function CardFace({ card, board, users }: Omit<Props, 'onOpen' | 'overlay'>) {
+export function CardFace({ card, board, users, done }: Omit<Props, 'onOpen'>) {
   const { lang } = useI18n();
   const labels = board.labels.filter((l) => card.labelIds?.includes(l.id));
   const items = card.checklists?.flatMap((c) => c.items) ?? [];
   const doneItems = items.filter((i) => i.done).length;
   const due = dueState(card);
+  const members = card.memberIds ?? [];
   return (
     <>
       {card.coverColor && <div className="card-cover" style={{ background: card.coverColor }} />}
+      <div className="card-top">
+        <div className="card-title" dir="auto">
+          {card.title}
+        </div>
+        {done ? (
+          <span className="done-check" aria-label="done">
+            <Icon name="check" size={22} stroke={3} />
+          </span>
+        ) : (
+          <span className="card-dots" aria-hidden>
+            <Icon name="dots" size={20} stroke={3} />
+          </span>
+        )}
+      </div>
       {labels.length > 0 && (
         <div className="card-labels">
           {labels.map((l) => (
-            <span key={l.id} className="label-chip" style={{ background: l.color }} title={l.name}>
+            <span key={l.id} className={'label-chip' + (l.name ? '' : ' bare')} style={{ background: l.color }} title={l.name}>
               {l.name}
             </span>
           ))}
         </div>
       )}
-      <div className="card-title" dir="auto">{card.title}</div>
       <div className="badges">
-        {card.dueDate && (
-          <span className={`badge due-${due}`}>
-            🕒 {formatDate(card.dueDate, lang)}
+        {members.length > 0 && (
+          <span className="card-members">
+            {members.slice(0, 3).map((id) => (
+              <Avatar key={id} user={users[id]} size={28} />
+            ))}
+            {members.length > 3 && <span className="more">+{members.length - 3}</span>}
           </span>
         )}
-        {card.description && <span className="badge" title="description">≡</span>}
-        {card.commentCount > 0 && <span className="badge">💬 {card.commentCount}</span>}
-        {card.attachments?.length > 0 && <span className="badge">📎 {card.attachments.length}</span>}
         {items.length > 0 && (
           <span className={'badge' + (doneItems === items.length ? ' due-done' : '')}>
-            ☑ {doneItems}/{items.length}
+            <Icon name="checkbox" size={16} /> {doneItems}/{items.length}
           </span>
         )}
-        <span className="spacer" />
-        <span className="card-members">
-          {card.memberIds?.map((id) => <Avatar key={id} user={users[id]} size={24} />)}
-        </span>
+        {card.commentCount > 0 && (
+          <span className="badge">
+            <Icon name="comment" size={16} /> {card.commentCount}
+          </span>
+        )}
+        {card.attachments?.length > 0 && (
+          <span className="badge">
+            <Icon name="clip" size={16} /> {card.attachments.length}
+          </span>
+        )}
+        {card.description && (
+          <span className="badge" title="description">
+            <Icon name="desc" size={16} />
+          </span>
+        )}
+        {card.dueDate && !done && (
+          <span className={`badge due-${due}`}>
+            <Icon name="clock" size={15} /> {formatDate(card.dueDate, lang)}
+          </span>
+        )}
       </div>
     </>
   );
@@ -72,7 +103,7 @@ export default function CardTile(props: Props) {
   return (
     <div
       ref={setNodeRef}
-      className={'card' + (isDragging ? ' dragging' : '')}
+      className={'card' + (isDragging ? ' dragging' : '') + (props.done ? ' is-done' : '')}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onClick={onOpen}
       {...attributes}

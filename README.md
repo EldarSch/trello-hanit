@@ -77,13 +77,13 @@ boards/{boardId}/cards/{cardId}/comments/{id}
 
 ## עיצוב "אחי חנית"
 
-כל המיתוג מרוכז בשלושה מקומות, כדי שיהיה קל להחליף כשהעיצוב יגיע:
+העיצוב בנוי לפי הסקיצה של חנית (רקע ספינה, סרגל צד, רשימות כהות). כל המיתוג מרוכז כאן:
 
 | מה | איפה |
 | --- | --- |
 | צבעים, פונט, רדיוסים | `src/styles.css` (הבלוק `:root` בראש הקובץ) |
 | שם האפליקציה, סלוגן, צבעי לוחות ותגיות | `src/brand.ts` |
-| לוגו ואייקונים | `public/logo.svg`, `public/icon-192.png`, `public/icon-512.png` |
+| סמל, תמונת רקע ואייקונים | `src/assets/shield.webp`, `src/assets/sea.webp`, `public/icon-192.png`, `public/icon-512.png` |
 | שם וצבע בהתקנה לטלפון | `vite.config.ts` (manifest) ו־`index.html` (`theme-color`) |
 
 ## פקודות

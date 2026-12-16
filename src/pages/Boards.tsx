@@ -34,7 +34,7 @@ export default function Boards() {
   );
 
   return (
-    <main className="boards-page">
+    <main className="page boards-page">
       <div className="row">
         <h2 className="grow">{t.myBoards}</h2>
         <button className="btn" onClick={() => setImporting(true)}>

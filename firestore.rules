@@ -23,6 +23,12 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if allowed();
       allow write: if allowed() && request.auth.uid == userId;
+
+      // In-app notifications: any teammate can create one for you; only you can read or clear them.
+      match /notifications/{nid} {
+        allow read, update, delete: if allowed() && request.auth.uid == userId;
+        allow create: if allowed() && request.resource.data.read == false;
+      }
     }
 
     match /boards/{boardId} {

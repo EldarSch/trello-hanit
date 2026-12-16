@@ -32,6 +32,13 @@ export default function BoardSettings({
     <Modal onClose={onClose}>
       <h2>{t.boardSettings}</h2>
 
+      <h4>{t.boardTitle}</h4>
+      <input
+        className="full"
+        defaultValue={board.title}
+        onBlur={(e) => e.target.value.trim() && e.target.value !== board.title && updateBoard(board.id, { title: e.target.value.trim() })}
+      />
+
       <h4>{t.color}</h4>
       <div className="swatches">
         {brand.boardColors.map((c) => (

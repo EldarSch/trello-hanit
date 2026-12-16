@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useAuth } from '../auth';
-import { createCard, createList, posBetween, updateBoard, updateCard, updateList, useBoard, useCards, useLists, useUsers } from '../data';
+import { createCard, createList, posBetween, updateCard, updateList, useBoard, useCards, useLists, useUsers } from '../data';
 import { useI18n } from '../i18n';
 import { go } from '../router';
 import type { Card } from '../types';
@@ -25,7 +25,8 @@ import InlineAdd from '../components/InlineAdd';
 import { CardFace } from '../components/CardTile';
 import CardModal from '../components/CardModal';
 import BoardSettings from '../components/BoardSettings';
-import Avatar from '../components/Avatar';
+import BoardSwitcher from '../components/BoardSwitcher';
+import Icon from '../components/Icon';
 
 const strip = (id: string) => id.split(':')[1];
 
@@ -39,8 +40,8 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   const [settings, setSettings] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState('');
-  const [editingTitle, setEditingTitle] = useState(false);
-  const [titleDraft, setTitleDraft] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   // Local ordering used while dragging so the UI moves instantly.
   const [listOrder, setListOrder] = useState<string[]>([]);
@@ -169,50 +170,44 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
     createList(boardId, title, posBetween(last, undefined));
   };
 
-  const saveTitle = () => {
-    setEditingTitle(false);
-    if (titleDraft.trim() && titleDraft.trim() !== board.title) updateBoard(boardId, { title: titleDraft.trim() });
+  const share = async () => {
+    const url = `${location.origin}${location.pathname}#/b/${boardId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard blocked */
+    }
   };
 
   return (
-    <div className="board-page" style={{ ['--board-color' as string]: board.color }}>
+    <div className="board-page">
       <div className="board-bar">
-        <button className="icon-btn light" onClick={() => go('/')} aria-label={t.back}>
-          <span className="flip">→</span>
-        </button>
-        {editingTitle ? (
+        <BoardSwitcher board={board} />
+        <div className="spacer" />
+        {searching || search ? (
           <input
             autoFocus
-            className="board-title-input"
-            value={titleDraft}
-            onChange={(e) => setTitleDraft(e.target.value)}
-            onBlur={saveTitle}
-            onKeyDown={(e) => e.key === 'Enter' && saveTitle()}
+            className="search"
+            placeholder={t.search}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onBlur={() => setSearching(false)}
           />
         ) : (
-          <h1
-            className="board-title"
-            onClick={() => {
-              setTitleDraft(board.title);
-              setEditingTitle(true);
-            }}
-          >
-            {board.title}
-          </h1>
+          <button className="glass-btn icon-only" onClick={() => setSearching(true)} aria-label={t.search}>
+            <Icon name="search" size={20} />
+          </button>
         )}
-        <div className="board-members">
-          {board.memberIds.slice(0, 5).map((id) => (
-            <Avatar key={id} user={users[id]} size={28} />
-          ))}
-          {board.memberIds.length > 5 && <span className="more">+{board.memberIds.length - 5}</span>}
-        </div>
-        <div className="spacer" />
-        <input className="search" placeholder={t.search} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <button className={'btn light' + (onlyMine ? ' on' : '')} onClick={() => setOnlyMine((v) => !v)}>
-          {t.filterMine}
+        <button className={'glass-btn hide-mobile' + (onlyMine ? ' on' : '')} onClick={() => setOnlyMine((v) => !v)}>
+          <Icon name="filter" size={18} /> <span className="hide-sm">{t.filterMine}</span>
         </button>
-        <button className="icon-btn light" onClick={() => setSettings(true)} aria-label={t.boardSettings}>
-          ⚙
+        <button className="glass-btn icon-only" onClick={() => setSettings(true)} aria-label={t.boardMembers}>
+          <Icon name="users" size={20} />
+        </button>
+        <button className="glass-btn hide-mobile" onClick={share}>
+          <Icon name="link" size={18} /> <span className="hide-sm">{copied ? t.linkCopied : t.share}</span>
         </button>
       </div>
 

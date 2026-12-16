@@ -7,6 +7,7 @@ import {
   deleteComment,
   MAX_UPLOAD_MB,
   removeAttachment,
+  sendNotification,
   toggleCardArray,
   uid,
   updateCard,
@@ -53,8 +54,18 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
     if (!editingDesc) setDesc(card.description);
   }, [card.description, editingDesc]);
 
-  const toggle = (field: 'labelIds' | 'memberIds', id: string) =>
-    toggleCardArray(board.id, card.id, field, id, !card[field]?.includes(id));
+  const notifyBase = () => ({
+    boardId: board.id,
+    cardId: card.id,
+    cardTitle: card.title,
+    boardTitle: board.title,
+    fromName: user?.displayName || user?.email || '',
+  });
+  const toggle = (field: 'labelIds' | 'memberIds', id: string) => {
+    const on = !card[field]?.includes(id);
+    toggleCardArray(board.id, card.id, field, id, on);
+    if (field === 'memberIds' && on && id !== user?.uid) sendNotification(id, { ...notifyBase(), type: 'assigned' });
+  };
 
   const setChecklists = (fn: (cls: Checklist[]) => Checklist[]) => save({ checklists: fn(card.checklists || []) });
 
@@ -338,6 +349,9 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
               e.preventDefault();
               if (!comment.trim() || !user) return;
               addComment(board.id, card.id, comment.trim(), user);
+              (card.memberIds ?? [])
+                .filter((id) => id !== user.uid)
+                .forEach((id) => sendNotification(id, { ...notifyBase(), type: 'comment', text: comment.trim().slice(0, 140) }));
               setComment('');
             }}
           >

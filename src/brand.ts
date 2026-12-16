@@ -3,14 +3,21 @@
  * values here, the colors in styles.css (the :root block at the top),
  * and replace public/logo.svg + public/icon-*.png.
  */
-import logo from './assets/logo.svg';
+import logo from './assets/shield.webp';
+import sea from './assets/sea.webp';
 
 export const brand = {
-  appName: { he: 'אחי חנית', en: 'Achi Hanit' },
+  appName: { he: 'חנית', en: 'Hanit' },
+  /** Big header title and slogan */
+  title: { he: 'חנית', en: 'HANIT' },
   tagline: { he: 'כל המשימות של הצוות במקום אחד', en: "All of the team's work in one place" },
   logo,
+  /** Bottom background picture (ship at sunset) */
+  background: sea,
+  /** Words that mark a list as "done" (green header, check marks on its cards) */
+  doneListWords: ['הושלם', 'בוצע', 'סיום', 'done', 'complete'],
   /** Background colors offered when creating a board */
-  boardColors: ['#1f6feb', '#0f9d58', '#d97706', '#c2410c', '#7c3aed', '#db2777', '#0891b2', '#475569'],
+  boardColors: ['#0b1a33', '#1f6feb', '#0f9d58', '#d97706', '#c2410c', '#7c3aed', '#db2777', '#0891b2', '#475569'],
   /** Colors offered for labels */
   labelColors: ['#22a06b', '#e2b203', '#f97316', '#e5484d', '#8e4ec6', '#1f6feb', '#06b6d4', '#64748b'],
 };

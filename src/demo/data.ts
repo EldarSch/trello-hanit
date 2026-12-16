@@ -1,6 +1,6 @@
 /** Demo build replacement for src/data.ts: same API, backed by the in-memory store. */
 import { useEffect, useState } from 'react';
-import type { AppUser, Attachment, Board, Card, Comment, List } from '../types';
+import type { AppNotification, AppUser, Attachment, Board, BoardCard, Card, Comment, List } from '../types';
 import { brand } from '../brand';
 import type { ImportedBoard } from '../trelloImport';
 import type { DB } from './store';
@@ -259,6 +259,41 @@ export async function importTrelloBoard(board: ImportedBoard, ownerId: string, _
   const id = importIntoDb(db, board, ownerId);
   commit();
   return id;
+}
+
+/* ---------------- cross-board + notifications ---------------- */
+
+export const useAllCards = (boardIds: string[]) =>
+  useLive<BoardCard[]>(
+    () => Object.values(db.cards).filter((c) => boardIds.includes(c.boardId) && !c.archived).map((c) => ({ ...c })),
+    [boardIds.join(',')],
+  );
+
+export const useAllLists = (boardIds: string[]) =>
+  useLive<Record<string, List & { boardId: string }>>(
+    () => Object.fromEntries(Object.values(db.lists).filter((l) => boardIds.includes(l.boardId)).map((l) => [l.id, { ...l }])),
+    [boardIds.join(',')],
+  );
+
+export const useNotifications = (userId: string | undefined) =>
+  useLive<AppNotification[]>(
+    () =>
+      Object.values(db.notifications ?? {})
+        .filter((n) => n.toUid === userId)
+        .map((n) => strip(n, 'toUid') as AppNotification)
+        .sort((a, b) => b.createdAt - a.createdAt),
+    [userId],
+  );
+
+export async function sendNotification(toUid: string, n: Omit<AppNotification, 'id' | 'read' | 'createdAt'>) {
+  const id = uid();
+  db.notifications = { ...(db.notifications ?? {}), [id]: { ...n, id, toUid, read: false, createdAt: Date.now() } };
+  commit();
+}
+
+export async function markNotificationsRead(_userId: string, ids: string[]) {
+  ids.forEach((id) => db.notifications?.[id] && (db.notifications[id].read = true));
+  commit();
 }
 
 setImporter((d, b, owner) => void importIntoDb(d, b, owner));

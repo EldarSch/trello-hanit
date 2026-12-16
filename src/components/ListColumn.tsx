@@ -7,6 +7,8 @@ import { deleteList, updateList } from '../data';
 import CardTile from './CardTile';
 import InlineAdd from './InlineAdd';
 import { ask } from '../dialogs';
+import { isDoneList } from '../hooks';
+import Icon from './Icon';
 
 interface Props {
   list: List;
@@ -28,6 +30,7 @@ export default function ListColumn({ list, cards, allCards, board, users, onAddC
     data: { type: 'list' },
   });
 
+  const done = isDoneList(list.title);
   const saveTitle = () => {
     setEditing(false);
     const v = title.trim();
@@ -38,10 +41,11 @@ export default function ListColumn({ list, cards, allCards, board, users, onAddC
   return (
     <section
       ref={setNodeRef}
-      className={'list' + (isDragging ? ' dragging' : '')}
+      className={'list' + (isDragging ? ' dragging' : '') + (done ? ' done' : '')}
       style={{ transform: CSS.Translate.toString(transform), transition }}
     >
       <header className="list-header" {...attributes} {...(editing ? {} : listeners)}>
+        <span className="count-badge">{cards.length}</span>
         {editing ? (
           <input
             autoFocus
@@ -52,12 +56,15 @@ export default function ListColumn({ list, cards, allCards, board, users, onAddC
             onKeyDown={(e) => e.key === 'Enter' && saveTitle()}
           />
         ) : (
-          <h3 onClick={() => setEditing(true)}>{list.title}</h3>
+          <h3 onClick={() => setEditing(true)}>
+            <span className="list-title" dir="auto">
+              {list.title}
+            </span>
+          </h3>
         )}
-        <span className="count">{cards.length}</span>
         <div className="menu-wrap">
           <button className="icon-btn" onClick={() => setMenu((m) => !m)} aria-label="list menu">
-            ⋯
+            <Icon name="dots" size={22} stroke={3} />
           </button>
           {menu && (
             <>
@@ -80,7 +87,7 @@ export default function ListColumn({ list, cards, allCards, board, users, onAddC
       <SortableContext items={cards.map((c) => `card:${c.id}`)} strategy={verticalListSortingStrategy}>
         <div className="list-cards">
           {cards.map((c) => (
-            <CardTile key={c.id} card={c} board={board} users={users} onOpen={() => onOpenCard(c.id)} />
+            <CardTile key={c.id} card={c} board={board} users={users} done={done} onOpen={() => onOpenCard(c.id)} />
           ))}
         </div>
       </SortableContext>

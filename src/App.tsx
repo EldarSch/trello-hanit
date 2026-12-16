@@ -2,24 +2,45 @@ import { useAuth } from './auth';
 import { isConfigured } from './firebase';
 import { useI18n } from './i18n';
 import { useRoute } from './router';
+import { useMainBoard, useWorkspace, WorkspaceCtx } from './hooks';
 import Login from './pages/Login';
 import Boards from './pages/Boards';
 import BoardPage from './pages/BoardPage';
-import TopBar from './components/TopBar';
+import MyTasks from './pages/MyTasks';
+import Team from './pages/Team';
+import Notifications from './pages/Notifications';
+import Settings from './pages/Settings';
+import Shell from './components/Shell';
 
 export default function App() {
   const { user, loading } = useAuth();
   const { t } = useI18n();
-  const { boardId, cardId } = useRoute();
-
   if (!isConfigured) return <div className="center-msg">{t.notConfigured}</div>;
   if (loading) return <div className="center-msg">{t.loading}</div>;
   if (!user) return <Login />;
+  return <SignedIn />;
+}
+
+function SignedIn() {
+  const ws = useWorkspace();
+  const { page, boardId, cardId } = useRoute();
+  const main = useMainBoard(ws.boards);
+
+  let content;
+  if (page === 'board' && boardId) content = <BoardPage key={boardId} boardId={boardId} openCardId={cardId} />;
+  else if (page === 'my') content = <MyTasks />;
+  else if (page === 'team') content = <Team />;
+  else if (page === 'notifications') content = <Notifications />;
+  else if (page === 'settings') content = <Settings />;
+  else if (page === 'boards' || (ws.boards && !main)) content = <Boards />;
+  else if (main) content = <BoardPage key={main.id} boardId={main.id} />;
+  else content = null;
 
   return (
-    <div className="app">
-      <TopBar />
-      {boardId ? <BoardPage key={boardId} boardId={boardId} openCardId={cardId} /> : <Boards />}
-    </div>
+    <WorkspaceCtx.Provider value={ws}>
+      <Shell page={page} badge={ws.badge}>
+        {content}
+      </Shell>
+    </WorkspaceCtx.Provider>
   );
 }

@@ -80,3 +80,19 @@ export interface Comment {
   authorPhoto?: string | null;
   createdAt?: Timestamp;
 }
+
+export interface AppNotification {
+  id: string;
+  type: 'assigned' | 'comment';
+  boardId: string;
+  cardId: string;
+  cardTitle: string;
+  boardTitle: string;
+  fromName: string;
+  text?: string;
+  createdAt: number; // ms
+  read: boolean;
+}
+
+/** A card together with the board it lives on (for cross-board views). */
+export type BoardCard = Card & { boardId: string };

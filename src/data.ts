@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   addDoc,
   arrayRemove,
@@ -8,6 +8,7 @@ import {
   doc,
   getDocs,
   increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -19,7 +20,7 @@ import {
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { db, storage } from './firebase';
-import type { AppUser, Attachment, Board, Card, Comment, Label, List } from './types';
+import type { AppNotification, AppUser, Attachment, Board, BoardCard, Card, Comment, Label, List } from './types';
 import { brand } from './brand';
 import type { ImportedBoard } from './trelloImport';
 
@@ -367,4 +368,76 @@ export async function importTrelloBoard(board: ImportedBoard, ownerId: string, u
     await b.commit();
   }
   return boardRef.id;
+}
+
+/* ---------------- cross-board cards ---------------- */
+
+/** Live cards of several boards at once (for "My tasks", team and reminders). */
+export function useAllCards(boardIds: string[]) {
+  const [byBoard, setByBoard] = useState<Record<string, BoardCard[]>>({});
+  const key = [...boardIds].sort().join(',');
+  useEffect(() => {
+    const ids = key ? key.split(',') : [];
+    const unsubs = ids.map((bid) =>
+      onSnapshot(
+        collection(db, 'boards', bid, 'cards'),
+        (s) =>
+          setByBoard((prev) => ({
+            ...prev,
+            [bid]: s.docs.map((d) => ({ id: d.id, boardId: bid, ...d.data() }) as BoardCard).filter((c) => !c.archived),
+          })),
+        () => undefined,
+      ),
+    );
+    setByBoard((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => ids.includes(k))));
+    return () => unsubs.forEach((u) => u());
+  }, [key]);
+  return useMemo(() => Object.values(byBoard).flat(), [byBoard]);
+}
+
+/** Lists of several boards (to show a card's list name and detect "done" lists). */
+export function useAllLists(boardIds: string[]) {
+  const [byBoard, setByBoard] = useState<Record<string, (List & { boardId: string })[]>>({});
+  const key = [...boardIds].sort().join(',');
+  useEffect(() => {
+    const ids = key ? key.split(',') : [];
+    const unsubs = ids.map((bid) =>
+      onSnapshot(
+        collection(db, 'boards', bid, 'lists'),
+        (s) => setByBoard((prev) => ({ ...prev, [bid]: s.docs.map((d) => ({ id: d.id, boardId: bid, ...d.data() }) as List & { boardId: string }) })),
+        () => undefined,
+      ),
+    );
+    return () => unsubs.forEach((u) => u());
+  }, [key]);
+  return useMemo(() => Object.fromEntries(Object.values(byBoard).flat().map((l) => [l.id, l])), [byBoard]);
+}
+
+/* ---------------- notifications ---------------- */
+
+export function useNotifications(userId: string | undefined) {
+  const [items, setItems] = useState<AppNotification[]>([]);
+  useEffect(() => {
+    if (!userId) return;
+    return onSnapshot(
+      query(collection(db, 'users', userId, 'notifications'), orderBy('createdAt', 'desc'), limit(100)),
+      (s) => setItems(s.docs.map((d) => ({ id: d.id, ...d.data() }) as AppNotification)),
+      () => setItems([]),
+    );
+  }, [userId]);
+  return items;
+}
+
+export async function sendNotification(toUid: string, n: Omit<AppNotification, 'id' | 'read' | 'createdAt'>) {
+  await addDoc(collection(db, 'users', toUid, 'notifications'), { ...n, read: false, createdAt: Date.now() }).catch(
+    (e) => console.warn('notification failed', e),
+  );
+}
+
+export async function markNotificationsRead(userId: string, ids: string[]) {
+  for (let i = 0; i < ids.length; i += 400) {
+    const b = writeBatch(db);
+    ids.slice(i, i + 400).forEach((id) => b.update(doc(db, 'users', userId, 'notifications', id), { read: true }));
+    await b.commit();
+  }
 }

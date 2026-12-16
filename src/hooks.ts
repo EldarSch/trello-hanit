@@ -1,0 +1,77 @@
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { useAuth } from './auth';
+import { brand } from './brand';
+import { useAllCards, useAllLists, useBoards, useNotifications } from './data';
+import type { Board, BoardCard } from './types';
+
+export const isDoneList = (title?: string) =>
+  !!title && brand.doneListWords.some((w) => title.toLowerCase().includes(w.toLowerCase()));
+
+const MAIN_KEY = 'mainBoardId';
+const readMain = () => {
+  try {
+    return localStorage.getItem(MAIN_KEY);
+  } catch {
+    return null;
+  }
+};
+
+/** The board the "Main board" tab opens: the one starred by the user, else the newest. */
+export function useMainBoard(boards: Board[] | null) {
+  const [mainId, setMainId] = useState<string | null>(readMain);
+  useEffect(() => {
+    const on = () => setMainId(readMain());
+    window.addEventListener('main-board', on);
+    return () => window.removeEventListener('main-board', on);
+  }, []);
+  const main = boards?.find((b) => b.id === mainId) ?? boards?.[0] ?? null;
+  return main;
+}
+
+export function setMainBoard(id: string) {
+  try {
+    localStorage.setItem(MAIN_KEY, id);
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new Event('main-board'));
+}
+
+export type DueGroup = 'overdue' | 'soon' | 'later' | 'none' | 'done';
+
+export function dueGroup(c: BoardCard, listTitle?: string): DueGroup {
+  if (c.dueComplete || isDoneList(listTitle)) return 'done';
+  if (!c.dueDate) return 'none';
+  const diff = c.dueDate - Date.now();
+  if (diff < 0) return 'overdue';
+  if (diff < 24 * 3600 * 1000) return 'soon';
+  return 'later';
+}
+
+/** Everything the sidebar, "My tasks", team and notification pages share. */
+export function useWorkspace() {
+  const { user } = useAuth();
+  const boards = useBoards(user?.uid);
+  const boardIds = useMemo(() => (boards ?? []).map((b) => b.id), [boards]);
+  const cards = useAllCards(boardIds);
+  const lists = useAllLists(boardIds);
+  const notifications = useNotifications(user?.uid);
+  const boardById = useMemo(() => Object.fromEntries((boards ?? []).map((b) => [b.id, b])), [boards]);
+  const myCards = useMemo(() => cards.filter((c) => user && c.memberIds?.includes(user.uid)), [cards, user]);
+  const reminders = useMemo(
+    () =>
+      myCards
+        .filter((c) => {
+          const g = dueGroup(c, lists[c.listId]?.title);
+          return g === 'overdue' || g === 'soon';
+        })
+        .sort((a, b) => (a.dueDate ?? 0) - (b.dueDate ?? 0)),
+    [myCards, lists],
+  );
+  const unread = notifications.filter((n) => !n.read).length;
+  return { user, boards, boardById, cards, lists, myCards, notifications, reminders, badge: unread + reminders.length };
+}
+
+export type Workspace = ReturnType<typeof useWorkspace>;
+export const WorkspaceCtx = createContext<Workspace | null>(null);
+export const useWs = () => useContext(WorkspaceCtx)!;

@@ -2,7 +2,7 @@
  * In-memory stand-in for Firestore, used only by the demo build.
  * Saves to localStorage (when allowed) so the demo survives a reload in the same browser.
  */
-import type { AppUser, Board, Card, Comment, List } from '../types';
+import type { AppNotification, AppUser, Board, Card, Comment, List } from '../types';
 import { seed as baseSeed } from './seed';
 import { isTrelloExport, parseTrello } from '../trelloImport';
 
@@ -20,6 +20,7 @@ function seed(): DB {
     for (const id of Object.keys(d.users)) if (id !== 'me') delete d.users[id];
     importInto(d, parseTrello(local), 'me');
   }
+  sampleNotifications(d);
   return d;
 }
 let importInto: (d: DB, b: ReturnType<typeof parseTrello>, owner: string) => void = () => {};
@@ -31,9 +32,10 @@ export interface DB {
   lists: Record<string, List & { boardId: string }>;
   cards: Record<string, Card & { boardId: string }>;
   comments: Record<string, Comment & { cardId: string }>;
+  notifications?: Record<string, AppNotification & { toUid: string }>;
 }
 
-const KEY = local ? 'hanit-demo-trello-v1' : 'hanit-demo-v1';
+const KEY = local ? 'hanit-demo-trello-v2' : 'hanit-demo-v2';
 
 function load(): DB {
   try {
@@ -89,3 +91,23 @@ export const revive = <T extends { createdAt?: unknown }>(o: T): T => {
   if (c && typeof c.toMillis !== 'function') return { ...o, createdAt: ts(c.ms ?? Date.now()) };
   return o;
 };
+
+/** A few notifications so the demo's bell isn't empty. */
+function sampleNotifications(d: DB) {
+  const now = Date.now();
+  const mine = Object.values(d.cards).filter((c) => c.memberIds?.includes('me'));
+  const others = Object.values(d.users).filter((u) => u.uid !== 'me');
+  const notes: NonNullable<DB['notifications']> = {};
+  mine.slice(0, 3).forEach((c, i) => {
+    const from = others[i % Math.max(others.length, 1)];
+    const board = d.boards[c.boardId];
+    if (!from || !board) return;
+    const id = 'n' + i;
+    notes[id] = {
+      id, toUid: 'me', type: i === 1 ? 'comment' : 'assigned', boardId: c.boardId, cardId: c.id, cardTitle: c.title,
+      boardTitle: board.title, fromName: from.displayName, text: i === 1 ? 'עדכנתי את הסטטוס, תעבור כשיש לך דקה' : undefined,
+      createdAt: now - (i + 1) * 47 * 60 * 1000, read: i === 2,
+    };
+  });
+  d.notifications = notes;
+}
