@@ -116,20 +116,24 @@ function PushSettings() {
   const { user } = useAuth();
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState('');
+  const [dismissed, setDismissed] = useState(false);
   const [testMsg, setTestMsg] = useState('');
   useEffect(() => {
     pushState().then(setState);
   }, []);
   if (!state || !user) return null;
-  const run = async (fn: () => Promise<PushState>) => {
+  const run = async (fn: () => Promise<PushState | 'dismissed'>) => {
     setBusy(true);
-    setFailed(false);
+    setFailed('');
+    setDismissed(false);
     try {
-      setState(await fn());
+      const r = await fn();
+      if (r === 'dismissed') setDismissed(true);
+      else setState(r);
     } catch (e) {
       console.warn('push', e);
-      setFailed(true);
+      setFailed(String((e as Error)?.message || e));
     } finally {
       setBusy(false);
     }
@@ -176,7 +180,12 @@ function PushSettings() {
       {state === 'denied' && <p className="small">{t.pushDenied}</p>}
       {state === 'needs-install' && <p className="small">{t.pushNeedsInstall}</p>}
       {state === 'unsupported' && <p className="small muted">{t.pushUnsupported}</p>}
-      {failed && <p className="small error-text">{t.pushFailed}</p>}
+      {dismissed && state === 'off' && <p className="small">{t.pushDismissed}</p>}
+      {failed && (
+        <p className="small error-text">
+          {t.pushFailed} <span dir="ltr">({failed})</span>
+        </p>
+      )}
     </section>
   );
 }

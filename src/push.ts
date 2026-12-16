@@ -47,8 +47,11 @@ export async function pushState(): Promise<PushState> {
   return (await reg.pushManager.getSubscription()) ? 'on' : 'off';
 }
 
+const withTimeout = <T,>(p: Promise<T>, ms: number, what: string) =>
+  Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error(what + ' timeout')), ms))]);
+
 async function subscribe() {
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await withTimeout(navigator.serviceWorker.ready, 15000, 'service worker');
   let sub = await reg.pushManager.getSubscription();
   const { publicKey } = await (await fetch(PUSH_URL + '/key')).json();
   const key = b64ToBytes(publicKey);
@@ -58,14 +61,16 @@ async function subscribe() {
     await sub.unsubscribe();
     sub = null;
   }
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  await call('/subscribe', { subscription: sub.toJSON() });
+  if (!sub) sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }), 20000, 'subscribe');
+  const saved = await call('/subscribe', { subscription: sub.toJSON() });
+  if (!saved) throw new Error('not signed in');
   localStorage.setItem(KEY, sub.endpoint);
 }
 
-export async function enablePush(): Promise<PushState> {
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
+/** 'dismissed' = the permission prompt was closed without an answer. */
+export async function enablePush(): Promise<PushState | 'dismissed'> {
+  const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'dismissed';
   await subscribe();
   return 'on';
 }
