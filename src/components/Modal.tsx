@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 export default function Modal({ onClose, children, wide }: { onClose: () => void; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
@@ -10,7 +11,8 @@ export default function Modal({ onClose, children, wide }: { onClose: () => void
       document.body.classList.remove('no-scroll');
     };
   }, [onClose]);
-  return (
+  // Rendered on <body> so it always sits above the header and side menu.
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={'modal' + (wide ? ' wide' : '')} role="dialog" aria-modal>
         <button className="icon-btn modal-close" onClick={onClose} aria-label="close">
@@ -18,6 +20,7 @@ export default function Modal({ onClose, children, wide }: { onClose: () => void
         </button>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
