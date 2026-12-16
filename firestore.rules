@@ -48,6 +48,10 @@ service cloud.firestore {
       );
       allow delete: if isAdmin();
 
+      // Phone push tokens: only the person themself (the server reads them with admin rights)
+      match /pushTokens/{token} {
+        allow read, write: if allowed() && request.auth.uid == userId;
+      }
       // In-app notifications: any teammate can create one for you; only you can read or clear them.
       match /notifications/{nid} {
         allow read, update, delete: if allowed() && request.auth.uid == userId;

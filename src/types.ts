@@ -94,6 +94,8 @@ export interface Card {
   /** Marked as done with the round check button */
   completed?: boolean;
   completedAt?: number;
+  /** Which due-date push reminders were already sent (reset when the due date changes) */
+  pushReminded?: { day?: boolean; hour?: boolean };
   createdBy: string;
   createdAt?: Timestamp;
 }

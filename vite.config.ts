@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.png'],
       // Never answer Firebase's own pages (the Google sign-in helper under /__/) with the app.
-      workbox: { navigateFallbackDenylist: [/^\/__\//] },
+      workbox: { navigateFallbackDenylist: [/^\/__\//], importScripts: ['push-sw.js'] },
       manifest: {
         name: 'חנית - לוח משימות',
         short_name: 'חנית',

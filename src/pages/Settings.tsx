@@ -1,5 +1,6 @@
 import { brand } from '../brand';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { disablePush, enablePush, pushConfigured, pushState, type PushState } from '../push';
 import { saveDepartments, uid as newId } from '../data';
 import type { Department } from '../types';
 import { useAuth } from '../auth';
@@ -34,6 +35,7 @@ export default function Settings() {
           </button>
         </div>
       </section>
+      {pushConfigured && <PushSettings />}
       <section className="panel settings">
         <h3>{t.settingsLanguage}</h3>
         <div className="seg">
@@ -104,6 +106,56 @@ function DepartmentsEditor({ departments }: { departments: Department[] }) {
       >
         + {t.addDepartment}
       </button>
+    </section>
+  );
+}
+
+/** Turn phone push notifications on or off for this device. */
+function PushSettings() {
+  const { t } = useI18n();
+  const { user } = useAuth();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    pushState().then(setState);
+  }, []);
+  if (!state || !user) return null;
+  const run = async (fn: () => Promise<PushState>) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      setState(await fn());
+    } catch (e) {
+      console.warn('push', e);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel settings">
+      <h3>
+        <Icon name="bell" size={20} /> {t.pushTitle}
+      </h3>
+      <p className="muted small">{t.pushHint}</p>
+      {state === 'off' && (
+        <button className="btn primary" disabled={busy} onClick={() => run(() => enablePush(user.uid))}>
+          {t.pushEnable}
+        </button>
+      )}
+      {state === 'on' && (
+        <div className="row wrap">
+          <span className="push-on">✓ {t.pushOn}</span>
+          <button className="btn" disabled={busy} onClick={() => run(() => disablePush(user.uid))}>
+            {t.pushDisable}
+          </button>
+        </div>
+      )}
+      {state === 'denied' && <p className="small">{t.pushDenied}</p>}
+      {state === 'needs-install' && <p className="small">{t.pushNeedsInstall}</p>}
+      {state === 'unsupported' && <p className="small muted">{t.pushUnsupported}</p>}
+      {failed && <p className="small error-text">{t.pushFailed}</p>}
     </section>
   );
 }

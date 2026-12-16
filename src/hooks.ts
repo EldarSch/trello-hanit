@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './auth';
 import { brand } from './brand';
+import { refreshPush } from './push';
 import { ensureTeamConfig, useAllCards, useAllLists, useBoards, useNotifications, useTeamConfig, useUsers } from './data';
 import type { Board, BoardCard } from './types';
 
@@ -66,6 +67,9 @@ export function useWorkspace() {
   useEffect(() => {
     if (uid && team.missing) ensureTeamConfig(uid).catch(() => undefined);
   }, [uid, team.missing]);
+  useEffect(() => {
+    if (uid) refreshPush(uid);
+  }, [uid]);
   // Departments switched off: behave as if there are none (data stays in place)
   const deptById = useMemo(
     () => (brand.features.departments ? Object.fromEntries(team.departments.map((d) => [d.id, d])) : {}),

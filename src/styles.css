@@ -578,3 +578,6 @@ button.picker-row:hover { background: color-mix(in srgb, var(--text) 6%, transpa
 .archive-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .icon-btn.danger { color: #c62828; }
 .archive-modal .pill { background: rgba(0, 0, 0, 0.08); color: inherit; }
+.push-on { color: var(--ok); font-weight: 700; }
+.error-text { color: #e5484d; }
+.settings h3 { display: flex; align-items: center; gap: 8px; }
