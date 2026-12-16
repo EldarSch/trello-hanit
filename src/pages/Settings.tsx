@@ -1,6 +1,6 @@
 import { brand } from '../brand';
 import { useEffect, useState } from 'react';
-import { disablePush, enablePush, pushConfigured, pushState, type PushState } from '../push';
+import { disablePush, enablePush, pushConfigured, pushState, testPush, type PushState } from '../push';
 import { saveDepartments, uid as newId } from '../data';
 import type { Department } from '../types';
 import { useAuth } from '../auth';
@@ -117,6 +117,7 @@ function PushSettings() {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [testMsg, setTestMsg] = useState('');
   useEffect(() => {
     pushState().then(setState);
   }, []);
@@ -150,6 +151,26 @@ function PushSettings() {
           <button className="btn" disabled={busy} onClick={() => run(() => disablePush())}>
             {t.pushDisable}
           </button>
+        </div>
+      )}
+      {state !== 'unsupported' && state !== 'needs-install' && (
+        <div className="row wrap push-test">
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={async () => {
+              setTestMsg('…');
+              try {
+                const r = await testPush();
+                setTestMsg(r ? t.pushTestResult.replace('{sent}', String(r.sent)).replace('{devices}', String(r.devices)) : t.pushFailed);
+              } catch {
+                setTestMsg(t.pushFailed);
+              }
+            }}
+          >
+            {t.pushTest}
+          </button>
+          {testMsg && <span className="small">{testMsg}</span>}
         </div>
       )}
       {state === 'denied' && <p className="small">{t.pushDenied}</p>}

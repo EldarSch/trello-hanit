@@ -93,6 +93,9 @@ export async function refreshPush() {
   }
 }
 
+/** Send a test notification to all of my own phones. */
+export const testPush = () => call('/test', {}) as Promise<{ devices: number; sent: number } | null>;
+
 /** Ask the server to push a notification to a teammate's phones (best effort). */
 export function pushToTeammate(to: string, msg: { title: string; body: string; url: string; tag?: string }) {
   if (!pushConfigured || to.startsWith('trello_')) return;

@@ -290,6 +290,18 @@ async function handle(req, env) {
     return json(req, { ok: true, sent });
   }
 
+  if (url.pathname === '/test') {
+    // "Send me a test notification" from Settings: goes to all of the caller's own phones
+    const subs = (await env.PUSH.get('subs:' + uid, 'json')) || [];
+    const sent = await pushToUser(env, uid, {
+      title: '🔔 התראת בדיקה',
+      body: 'ההתראות של חנית עובדות בטלפון הזה',
+      url: '/settings',
+      tag: 'test',
+    });
+    return json(req, { ok: true, devices: subs.length, sent });
+  }
+
   if (url.pathname === '/reminders') {
     if (!Array.isArray(body.items) || body.items.length > 2000) return json(req, { error: 'bad items' }, 400);
     const old = (await env.PUSH.get('reminders', 'json')) || {};
