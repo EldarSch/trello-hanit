@@ -6,6 +6,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   increment,
   limit,
@@ -13,6 +14,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   Timestamp,
   updateDoc,
   where,
@@ -20,7 +22,8 @@ import {
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { db, storage } from './firebase';
-import type { AppNotification, AppUser, Attachment, Board, BoardCard, Card, Comment, Label, List } from './types';
+import type { AppNotification, AppUser, Attachment, Board, BoardCard, Card, Comment, Department, Label, List, TeamConfig } from './types';
+import { DEFAULT_DEPARTMENTS, emptyTeam, resolveUsers } from './team';
 import { brand } from './brand';
 import type { ImportedBoard } from './trelloImport';
 
@@ -40,9 +43,9 @@ export function useBoards(userId: string | undefined) {
   const [boards, setBoards] = useState<Board[] | null>(null);
   useEffect(() => {
     if (!userId) return;
-    const q = query(collection(db, 'boards'), where('memberIds', 'array-contains', userId));
+    // One team: everybody who may use the app sees every board.
     return onSnapshot(
-      q,
+      collection(db, 'boards'),
       (s) => {
         const list = s.docs.map((d) => ({ id: d.id, ...d.data() }) as Board);
         list.sort((a, b) => (b.createdAt?.toMillis() ?? Date.now()) - (a.createdAt?.toMillis() ?? Date.now()));
@@ -117,12 +120,68 @@ export function useUsers() {
     () =>
       onSnapshot(collection(db, 'users'), (s) => {
         const map: Record<string, AppUser> = {};
-        s.docs.forEach((d) => (map[d.id] = d.data() as AppUser));
-        setUsers(map);
+        s.docs.forEach((d) => (map[d.id] = { ...(d.data() as AppUser), uid: d.id }));
+        setUsers(resolveUsers(map));
       }, () => setUsers({})),
     [],
   );
   return users;
+}
+
+/* ---------------- team: admins, departments, names ---------------- */
+
+const teamRef = () => doc(db, 'config', 'team');
+
+export function useTeamConfig() {
+  const [team, setTeam] = useState<TeamConfig>(emptyTeam);
+  useEffect(
+    () =>
+      onSnapshot(
+        teamRef(),
+        (d) => setTeam(d.exists() ? Object.assign({ admins: [], departments: DEFAULT_DEPARTMENTS }, d.data()) : emptyTeam()),
+        () => setTeam(emptyTeam()),
+      ),
+    [],
+  );
+  return team;
+}
+
+/** The first person to open the app becomes its admin (the rules only allow this while config/team is missing). */
+export async function ensureTeamConfig(uid: string) {
+  const d = await getDoc(teamRef());
+  if (!d.exists()) await setDoc(teamRef(), { admins: [uid], departments: DEFAULT_DEPARTMENTS });
+}
+
+export const saveDepartments = (departments: Department[]) => updateDoc(teamRef(), { departments });
+export const setAdmin = (uid: string, on: boolean) => updateDoc(teamRef(), { admins: on ? arrayUnion(uid) : arrayRemove(uid) });
+export const setUserDepartment = (uid: string, departmentId: string | null) =>
+  updateDoc(doc(db, 'users', uid), { departmentId });
+
+/**
+ * First sign-in: the person picks who they are. Picking a name that came from Trello
+ * moves that name's tasks to them.
+ */
+export async function chooseName(me: string, name: string, placeholderId?: string) {
+  let departmentId: string | null = null;
+  if (placeholderId) {
+    const ph = await getDoc(doc(db, 'users', placeholderId));
+    departmentId = (ph.data()?.departmentId as string | undefined) ?? null;
+    await updateDoc(doc(db, 'users', placeholderId), { claimedBy: me });
+    const boards = await getDocs(collection(db, 'boards'));
+    for (const b of boards.docs) {
+      const cards = await getDocs(query(collection(db, 'boards', b.id, 'cards'), where('memberIds', 'array-contains', placeholderId)));
+      const batch = writeBatch(db);
+      cards.docs.forEach((c) => {
+        const ids = (c.data().memberIds as string[]).map((x) => (x === placeholderId ? me : x));
+        batch.update(c.ref, { memberIds: [...new Set(ids)] });
+      });
+      const members = b.data().memberIds as string[];
+      if (members.includes(placeholderId))
+        batch.update(b.ref, { memberIds: [...new Set(members.map((x) => (x === placeholderId ? me : x)))] });
+      await batch.commit();
+    }
+  }
+  await updateDoc(doc(db, 'users', me), { displayName: name.trim(), nameChosen: true, ...(departmentId ? { departmentId } : {}) });
 }
 
 /* ---------------- boards ---------------- */
@@ -284,24 +343,47 @@ export async function removeAttachment(boardId: string, card: Card, att: Attachm
 
 const norm = (s: string) => s.trim().toLowerCase();
 
-/** Match Trello members to people who already signed in to this app (by name or email). */
+/**
+ * Match Trello members to people in the app (by name or email). Names nobody matches
+ * become "placeholder" people that can be assigned now and claimed on first sign-in.
+ */
 export function matchTrelloMembers(board: ImportedBoard, users: Record<string, AppUser>) {
   const map: Record<string, string> = {};
   for (const m of board.members) {
+    const ph = users['trello_' + m.id];
+    if (ph) {
+      map[m.id] = ph.claimedBy || ph.uid;
+      continue;
+    }
     const u = Object.values(users).find(
       (u) =>
-        norm(u.displayName) === norm(m.fullName) ||
-        norm(u.email.split('@')[0]) === norm(m.username) ||
-        norm(u.displayName) === norm(m.username),
+        !u.placeholder &&
+        (norm(u.displayName) === norm(m.fullName) ||
+          norm(u.email.split('@')[0]) === norm(m.username) ||
+          norm(u.displayName) === norm(m.username)),
     );
-    if (u) map[m.id] = u.uid;
+    map[m.id] = u ? u.uid : 'trello_' + m.id;
   }
   return map;
 }
 
 export async function importTrelloBoard(board: ImportedBoard, ownerId: string, users: Record<string, AppUser>) {
   const memberMap = matchTrelloMembers(board, users);
-  const memberName = Object.fromEntries(board.members.map((m) => [m.id, m.fullName]));
+  // Create the placeholder people first
+  const newPeople = board.members.filter((m) => memberMap[m.id] === 'trello_' + m.id && !users['trello_' + m.id]);
+  for (let i = 0; i < newPeople.length; i += 400) {
+    const b = writeBatch(db);
+    newPeople.slice(i, i + 400).forEach((m) =>
+      b.set(doc(db, 'users', 'trello_' + m.id), {
+        uid: 'trello_' + m.id,
+        displayName: m.fullName,
+        email: '',
+        photoURL: null,
+        placeholder: true,
+      }),
+    );
+    await b.commit();
+  }
   const boardRef = doc(collection(db, 'boards'));
   // Rules require a new board to start with only its owner as member.
   await writeBatch(db)
@@ -314,7 +396,7 @@ export async function importTrelloBoard(board: ImportedBoard, ownerId: string, u
       createdAt: serverTimestamp(),
     })
     .commit();
-  const extraMembers = [...new Set(Object.values(memberMap))].filter((id) => id !== ownerId);
+  const extraMembers = [...new Set(Object.values(memberMap))].filter((id) => id !== ownerId && !id.startsWith('trello_'));
 
   const ops: ((b: ReturnType<typeof writeBatch>) => void)[] = [];
   if (extraMembers.length) ops.push((b) => b.update(boardRef, { memberIds: arrayUnion(...extraMembers) }));
@@ -328,13 +410,12 @@ export async function importTrelloBoard(board: ImportedBoard, ownerId: string, u
   board.comments.forEach((c) => (commentsByCard[c.cardTrelloId] ??= []).push(c));
   for (const c of board.cards) {
     const r = doc(collection(db, 'boards', boardRef.id, 'cards'));
-    const unmatched = c.trelloMemberIds.filter((id) => !memberMap[id]).map((id) => memberName[id]).filter(Boolean);
     const comments = commentsByCard[c.trelloId] ?? [];
     ops.push((b) =>
       b.set(r, {
         listId: listIdMap[c.listId],
         title: c.title,
-        description: c.description + (unmatched.length ? `${c.description ? '\n\n' : ''}אחראים בטרלו: ${unmatched.join(', ')}` : ''),
+        description: c.description,
         pos: c.pos,
         labelIds: c.labelIds,
         memberIds: [...new Set(c.trelloMemberIds.map((id) => memberMap[id]).filter(Boolean))],

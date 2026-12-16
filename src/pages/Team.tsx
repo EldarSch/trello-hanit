@@ -1,32 +1,43 @@
 import { useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { dueGroup, useWs } from '../hooks';
-import { useUsers } from '../data';
+import { setAdmin, setUserDepartment } from '../data';
+import { teamList } from '../team';
 import Avatar from '../components/Avatar';
 import TaskRow from '../components/TaskRow';
 
 export default function Team() {
   const { t } = useI18n();
-  const { boards, cards, lists } = useWs();
-  const users = useUsers();
+  const { cards, lists, users, team, isAdmin, deptById, user } = useWs();
   const [open, setOpen] = useState<string | null>(null);
 
-  const people = useMemo(() => {
-    const ids = new Set((boards ?? []).flatMap((b) => b.memberIds));
-    return [...ids]
-      .map((id) => {
-        const mine = cards.filter((c) => c.memberIds?.includes(id));
+  const people = useMemo(
+    () =>
+      teamList(users).map((u) => {
+        const mine = cards.filter((c) => c.memberIds?.includes(u.uid));
         const active = mine.filter((c) => dueGroup(c, lists[c.listId]?.title) !== 'done');
         return {
-          id,
-          user: users[id],
+          id: u.uid,
+          user: u,
           active,
           overdue: active.filter((c) => dueGroup(c, lists[c.listId]?.title) === 'overdue').length,
         };
-      })
-      .filter((p) => p.user)
-      .sort((a, b) => b.active.length - a.active.length || a.user.displayName.localeCompare(b.user.displayName));
-  }, [boards, cards, lists, users]);
+      }),
+    [cards, lists, users],
+  );
+
+  // One section per department, then everybody without one
+  const groups = [
+    ...team.departments.map((d) => ({ id: d.id, name: d.name, color: d.color })),
+    { id: '', name: t.noDepartment, color: '' },
+  ]
+    .map((g) => ({
+      ...g,
+      people: people
+        .filter((p) => (g.id ? p.user.departmentId === g.id : !p.user.departmentId || !deptById[p.user.departmentId]))
+        .sort((a, b) => b.active.length - a.active.length || a.user.displayName.localeCompare(b.user.displayName, 'he')),
+    }))
+    .filter((g) => g.people.length > 0);
 
   return (
     <main className="page">
@@ -34,32 +45,74 @@ export default function Team() {
         <h2 className="page-title">{t.navTeam}</h2>
         <span className="pill">{people.length}</span>
       </div>
-      <div className="team-grid">
-        {people.map((p) => (
-          <section key={p.id} className={'panel person' + (open === p.id ? ' open' : '')}>
-            <button className="person-head" onClick={() => setOpen(open === p.id ? null : p.id)}>
-              <Avatar user={p.user} size={44} />
-              <span className="person-main">
-                <b>{p.user.displayName}</b>
-                <span className="muted small">{p.user.email}</span>
-              </span>
-              <span className="person-stats">
-                <span className="count-badge">{p.active.length}</span>
-                {p.overdue > 0 && <span className="count-badge overdue">{p.overdue}</span>}
-              </span>
-            </button>
-            {open === p.id && (
-              <div className="task-list">
-                {p.active.length === 0 ? (
-                  <p className="muted small">—</p>
-                ) : (
-                  p.active.map((c) => <TaskRow key={c.id} card={c} />)
+      {isAdmin && <p className="muted small admin-hint">{t.adminHint}</p>}
+      {groups.map((g) => (
+        <section key={g.id || 'none'} className="team-group">
+          <h3 className="team-group-title">
+            {g.color && <span className="dept-dot" style={{ background: g.color }} />}
+            {g.name}
+            <span className="pill">{g.people.length}</span>
+          </h3>
+          <div className="team-grid">
+            {g.people.map((p) => (
+              <section
+                key={p.id}
+                className={'panel person' + (open === p.id ? ' open' : '') + (g.color ? ' has-dept' : '')}
+                style={g.color ? { ['--dept' as string]: g.color } : undefined}
+              >
+                <button className="person-head" onClick={() => setOpen(open === p.id ? null : p.id)}>
+                  <Avatar user={p.user} size={44} />
+                  <span className="person-main">
+                    <b>
+                      {p.user.displayName}
+                      {team.admins.includes(p.id) && <span className="admin-tag">{t.admin}</span>}
+                    </b>
+                    {p.user.placeholder && <span className="muted small">{t.notSignedInYet}</span>}
+                  </span>
+                  <span className="person-stats">
+                    <span className="count-badge">{p.active.length}</span>
+                    {p.overdue > 0 && <span className="count-badge overdue">{p.overdue}</span>}
+                  </span>
+                </button>
+                {open === p.id && (
+                  <>
+                    {isAdmin && (
+                      <div className="person-admin">
+                        <select
+                          value={p.user.departmentId ?? ''}
+                          onChange={(e) => setUserDepartment(p.id, e.target.value || null)}
+                          aria-label={t.department}
+                        >
+                          <option value="">{t.noDepartment}</option>
+                          {team.departments.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                        </select>
+                        {!p.user.placeholder && (
+                          <label className="row">
+                            <input
+                              type="checkbox"
+                              checked={team.admins.includes(p.id)}
+                              disabled={p.id === user?.uid}
+                              onChange={(e) => setAdmin(p.id, e.target.checked)}
+                            />
+                            {t.admin}
+                          </label>
+                        )}
+                      </div>
+                    )}
+                    <div className="task-list">
+                      {p.active.length === 0 ? <p className="muted small">—</p> : p.active.map((c) => <TaskRow key={c.id} card={c} />)}
+                    </div>
+                  </>
                 )}
-              </div>
-            )}
-          </section>
-        ))}
-      </div>
+              </section>
+            ))}
+          </div>
+        </section>
+      ))}
     </main>
   );
 }

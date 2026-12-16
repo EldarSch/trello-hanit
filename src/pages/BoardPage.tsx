@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useAuth } from '../auth';
-import { createCard, createList, posBetween, updateCard, updateList, useBoard, useCards, useLists, useUsers } from '../data';
+import { createCard, createList, posBetween, updateCard, updateList, useBoard, useCards, useLists } from '../data';
 import { useI18n } from '../i18n';
 import { go } from '../router';
 import type { Card } from '../types';
@@ -27,6 +27,7 @@ import CardModal from '../components/CardModal';
 import BoardSettings from '../components/BoardSettings';
 import BoardSwitcher from '../components/BoardSwitcher';
 import Icon from '../components/Icon';
+import { useWs } from '../hooks';
 
 const strip = (id: string) => id.split(':')[1];
 
@@ -36,7 +37,9 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   const board = useBoard(boardId);
   const lists = useLists(boardId);
   const cards = useCards(boardId);
-  const users = useUsers();
+  const ws = useWs();
+  const users = ws.users;
+  const [dept, setDept] = useState('');
   const [settings, setSettings] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState('');
@@ -204,6 +207,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
 
   const q = search.trim().toLowerCase();
   const visible = (c: Card) =>
+    (!dept || (dept === 'none' ? !c.departmentId || !ws.deptById[c.departmentId] : c.departmentId === dept)) &&
     (!onlyMine || c.memberIds?.includes(user!.uid)) && (!q || c.title.toLowerCase().includes(q) || c.description?.toLowerCase().includes(q));
   const listById = Object.fromEntries(lists.map((l) => [l.id, l]));
   const activeCard = active?.startsWith('card:') ? cardMap[strip(active)] : null;
@@ -254,6 +258,21 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
         <button className={'glass-btn hide-mobile' + (onlyMine ? ' on' : '')} onClick={() => setOnlyMine((v) => !v)}>
           <Icon name="filter" size={18} /> <span className="hide-sm">{t.filterMine}</span>
         </button>
+        <select
+          className={'glass-btn dept-filter' + (dept ? ' on' : '')}
+          value={dept}
+          onChange={(e) => setDept(e.target.value)}
+          aria-label={t.department}
+          style={dept && ws.deptById[dept] ? { ['--dept' as string]: ws.deptById[dept].color } : undefined}
+        >
+          <option value="">{t.allDepartments}</option>
+          {ws.team.departments.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+          <option value="none">{t.noDepartment}</option>
+        </select>
         <button className="glass-btn icon-only" onClick={() => setSettings(true)} aria-label={t.boardMembers}>
           <Icon name="users" size={20} />
         </button>
@@ -298,7 +317,10 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
         </div>
         <DragOverlay>
           {activeCard && (
-            <div className="card overlay">
+            <div
+              className={'card overlay' + (activeCard.departmentId && ws.deptById[activeCard.departmentId] ? ' has-dept' : '')}
+              style={activeCard.departmentId && ws.deptById[activeCard.departmentId] ? { ['--dept' as string]: ws.deptById[activeCard.departmentId].color } : undefined}
+            >
               <CardFace card={activeCard} board={board} users={users} />
             </div>
           )}

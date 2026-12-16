@@ -1,6 +1,7 @@
 /** Demo build replacement for src/data.ts: same API, backed by the in-memory store. */
 import { useEffect, useState } from 'react';
-import type { AppNotification, AppUser, Attachment, Board, BoardCard, Card, Comment, List } from '../types';
+import type { AppNotification, AppUser, Attachment, Board, BoardCard, Card, Comment, Department, List, TeamConfig } from '../types';
+import { DEFAULT_DEPARTMENTS, emptyTeam, resolveUsers } from '../team';
 import { brand } from '../brand';
 import type { ImportedBoard } from '../trelloImport';
 import type { DB } from './store';
@@ -36,7 +37,7 @@ export const useBoards = (userId: string | undefined) =>
   useLive<Board[] | null>(
     () =>
       Object.values(db.boards)
-        .filter((b) => userId && b.memberIds.includes(userId))
+        .filter(() => !!userId)
         .map((b) => revive(b))
         .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)),
     [userId],
@@ -75,7 +76,47 @@ export const useComments = (_boardId: string, cardId: string) =>
     [cardId],
   );
 
-export const useUsers = () => useLive<Record<string, AppUser>>(() => ({ ...db.users }), []);
+export const useUsers = () => useLive<Record<string, AppUser>>(() => resolveUsers({ ...db.users }), []);
+
+/* ---------------- team: admins, departments, names ---------------- */
+
+export const useTeamConfig = () => useLive<TeamConfig>(() => (db.config ? { ...db.config } : emptyTeam()), []);
+
+export async function ensureTeamConfig(uid: string) {
+  if (!db.config) {
+    db.config = { admins: [uid], departments: DEFAULT_DEPARTMENTS };
+    commit();
+  }
+}
+
+export async function saveDepartments(departments: Department[]) {
+  db.config = { ...(db.config ?? emptyTeam()), departments, missing: false };
+  commit();
+}
+
+export async function setAdmin(uid: string, on: boolean) {
+  const c = db.config ?? emptyTeam();
+  db.config = { ...c, missing: false, admins: on ? [...new Set([...c.admins, uid])] : c.admins.filter((x) => x !== uid) };
+  commit();
+}
+
+export async function setUserDepartment(uid: string, departmentId: string | null) {
+  db.users[uid] = { ...db.users[uid], departmentId };
+  commit();
+}
+
+export async function chooseName(me: string, name: string, placeholderId?: string) {
+  let departmentId: string | null | undefined;
+  if (placeholderId && db.users[placeholderId]) {
+    departmentId = db.users[placeholderId].departmentId;
+    db.users[placeholderId] = { ...db.users[placeholderId], claimedBy: me };
+    const swap = (ids: string[]) => [...new Set(ids.map((x) => (x === placeholderId ? me : x)))];
+    Object.values(db.cards).forEach((c) => c.memberIds?.includes(placeholderId) && (c.memberIds = swap(c.memberIds)));
+    Object.values(db.boards).forEach((b) => b.memberIds.includes(placeholderId) && (b.memberIds = swap(b.memberIds)));
+  }
+  db.users[me] = { ...db.users[me], displayName: name.trim(), nameChosen: true, ...(departmentId ? { departmentId } : {}) };
+  commit();
+}
 
 /* ---------------- boards ---------------- */
 
@@ -219,7 +260,7 @@ export function importIntoDb(target: DB, board: ImportedBoard, ownerId: string) 
     const isMe = /^eldar/i.test(m.fullName) || /^eldar/i.test(m.username);
     const id = isMe ? ME : 't-' + m.id;
     memberMap[m.id] = id;
-    if (!isMe) target.users[id] = { uid: id, displayName: m.fullName, email: `${m.username}@trello`, photoURL: null };
+    if (!isMe) target.users[id] = { uid: id, displayName: m.fullName, email: '', photoURL: null, placeholder: true };
   }
   const id = uid();
   target.boards[id] = {

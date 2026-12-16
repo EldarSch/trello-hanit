@@ -5,6 +5,27 @@ export interface AppUser {
   displayName: string;
   email: string;
   photoURL?: string | null;
+  /** A name brought over from Trello that nobody has claimed yet */
+  placeholder?: boolean;
+  /** Set on a placeholder once a real person picked that name */
+  claimedBy?: string | null;
+  /** The person picked their name on first sign-in */
+  nameChosen?: boolean;
+  departmentId?: string | null;
+}
+
+export interface Department {
+  id: string;
+  name: string;
+  color: string;
+}
+
+/** Firestore doc config/team: who are the admins, and the departments. */
+export interface TeamConfig {
+  admins: string[];
+  departments: Department[];
+  /** true while the doc does not exist yet */
+  missing?: boolean;
 }
 
 export interface Label {
@@ -67,6 +88,7 @@ export interface Card {
   attachments: Attachment[];
   commentCount: number;
   coverColor?: string | null;
+  departmentId?: string | null;
   archived?: boolean;
   createdBy: string;
   createdAt?: Timestamp;

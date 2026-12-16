@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { saveDepartments, uid as newId } from '../data';
+import type { Department } from '../types';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { setMainBoard, useMainBoard, useWs } from '../hooks';
@@ -9,7 +11,7 @@ import ImportTrello from '../components/ImportTrello';
 export default function Settings() {
   const { t, lang, toggle } = useI18n();
   const { user, logout } = useAuth();
-  const { boards } = useWs();
+  const { boards, myName, isAdmin, team } = useWs();
   const main = useMainBoard(boards);
   const [importing, setImporting] = useState(false);
 
@@ -21,9 +23,9 @@ export default function Settings() {
       <section className="panel settings">
         <h3>{t.settingsAccount}</h3>
         <div className="row">
-          <Avatar user={user ? { displayName: user.displayName ?? '', photoURL: user.photoURL } : null} size={48} />
+          <Avatar user={user ? { displayName: myName, photoURL: user.photoURL } : null} size={48} />
           <div className="grow">
-            <b>{user?.displayName}</b>
+            <b>{myName}</b>
             <div className="muted small">{user?.email}</div>
           </div>
           <button className="btn" onClick={logout}>
@@ -52,6 +54,7 @@ export default function Settings() {
           ))}
         </select>
       </section>
+      {isAdmin && <DepartmentsEditor departments={team.departments} />}
       <section className="panel settings">
         <h3>{t.settingsData}</h3>
         <button className="btn" onClick={() => setImporting(true)}>
@@ -66,5 +69,40 @@ export default function Settings() {
       </section>
       {importing && <ImportTrello onClose={() => setImporting(false)} />}
     </main>
+  );
+}
+
+/** Admins: rename departments, change their colors, add or remove one. */
+function DepartmentsEditor({ departments }: { departments: Department[] }) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState<Department[] | null>(null);
+  const rows = draft ?? departments;
+  const edit = (i: number, d: Partial<Department>) => setDraft(rows.map((r, j) => (j === i ? { ...r, ...d } : r)));
+  const save = (next = rows) => {
+    saveDepartments(next.filter((d) => d.name.trim()));
+    setDraft(null);
+  };
+  return (
+    <section className="panel settings">
+      <h3>{t.departments}</h3>
+      <p className="muted small">{t.adminHint}</p>
+      <div className="dept-rows">
+        {rows.map((d, i) => (
+          <div key={d.id} className="dept-row">
+            <input type="color" value={d.color} onChange={(e) => edit(i, { color: e.target.value })} onBlur={() => save()} aria-label="color" />
+            <input value={d.name} placeholder={t.departmentName} onChange={(e) => edit(i, { name: e.target.value })} onBlur={() => save()} />
+            <button className="icon-btn" aria-label={t.delete} onClick={() => save(rows.filter((_, j) => j !== i))}>
+              <Icon name="trash" size={18} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button
+        className="btn"
+        onClick={() => setDraft([...rows, { id: newId(), name: '', color: '#64748b' }])}
+      >
+        + {t.addDepartment}
+      </button>
+    </section>
   );
 }

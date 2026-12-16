@@ -1,14 +1,17 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // One team: anyone who may use the app (see config/access in firestore.rules) can open attachments.
     match /boards/{boardId}/{rest=**} {
-      function isMember() {
-        return request.auth != null &&
-          request.auth.uid in firestore.get(/databases/(default)/documents/boards/$(boardId)).data.memberIds;
+      function allowed() {
+        return request.auth != null && (
+          !firestore.exists(/databases/(default)/documents/config/access) ||
+          request.auth.token.email.lower() in firestore.get(/databases/(default)/documents/config/access).data.emails
+        );
       }
-      allow read: if isMember();
-      allow create: if isMember() && request.resource.size < 20 * 1024 * 1024;
-      allow delete: if isMember();
+      allow read: if allowed();
+      allow create: if allowed() && request.resource.size < 20 * 1024 * 1024;
+      allow delete: if allowed();
     }
   }
 }

@@ -2,7 +2,7 @@
  * In-memory stand-in for Firestore, used only by the demo build.
  * Saves to localStorage (when allowed) so the demo survives a reload in the same browser.
  */
-import type { AppNotification, AppUser, Board, Card, Comment, List } from '../types';
+import type { AppNotification, AppUser, Board, Card, Comment, List, TeamConfig } from '../types';
 import { seed as baseSeed } from './seed';
 import { isTrelloExport, parseTrello } from '../trelloImport';
 
@@ -33,9 +33,10 @@ export interface DB {
   cards: Record<string, Card & { boardId: string }>;
   comments: Record<string, Comment & { cardId: string }>;
   notifications?: Record<string, AppNotification & { toUid: string }>;
+  config?: TeamConfig;
 }
 
-const KEY = local ? 'hanit-demo-trello-v2' : 'hanit-demo-v2';
+const KEY = local ? 'hanit-demo-trello-v3' : 'hanit-demo-v3';
 
 function load(): DB {
   try {

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './auth';
 import { brand } from './brand';
-import { useAllCards, useAllLists, useBoards, useNotifications } from './data';
+import { ensureTeamConfig, useAllCards, useAllLists, useBoards, useNotifications, useTeamConfig, useUsers } from './data';
 import type { Board, BoardCard } from './types';
 
 export const isDoneList = (title?: string) =>
@@ -56,6 +56,17 @@ export function useWorkspace() {
   const cards = useAllCards(boardIds);
   const lists = useAllLists(boardIds);
   const notifications = useNotifications(user?.uid);
+  const users = useUsers();
+  const team = useTeamConfig();
+  const me = user ? users[user.uid] : undefined;
+  const isAdmin = !!user && team.admins.includes(user.uid);
+  /** The name the person picked (falls back to their Google name) */
+  const myName = me?.displayName || user?.displayName || user?.email || '';
+  const uid = user?.uid;
+  useEffect(() => {
+    if (uid && team.missing) ensureTeamConfig(uid).catch(() => undefined);
+  }, [uid, team.missing]);
+  const deptById = useMemo(() => Object.fromEntries(team.departments.map((d) => [d.id, d])), [team.departments]);
   const boardById = useMemo(() => Object.fromEntries((boards ?? []).map((b) => [b.id, b])), [boards]);
   const myCards = useMemo(() => cards.filter((c) => user && c.memberIds?.includes(user.uid)), [cards, user]);
   const reminders = useMemo(
@@ -69,7 +80,10 @@ export function useWorkspace() {
     [myCards, lists],
   );
   const unread = notifications.filter((n) => !n.read).length;
-  return { user, boards, boardById, cards, lists, myCards, notifications, reminders, badge: unread + reminders.length };
+  return {
+    user, boards, boardById, cards, lists, myCards, notifications, reminders, badge: unread + reminders.length,
+    users, team, me, isAdmin, myName, deptById,
+  };
 }
 
 export type Workspace = ReturnType<typeof useWorkspace>;

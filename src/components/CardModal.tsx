@@ -17,6 +17,8 @@ import {
 import { formatDate, useI18n } from '../i18n';
 import type { AppUser, Board, Card, Checklist, List } from '../types';
 import Avatar from './Avatar';
+import { useWs } from '../hooks';
+import { teamList } from '../team';
 import Modal from './Modal';
 import { ask, notify } from '../dialogs';
 import { dueState } from './CardTile';
@@ -38,6 +40,8 @@ const toLocalInput = (ms: number) => {
 export default function CardModal({ card, board, lists, users, onClose }: Props) {
   const { t, lang } = useI18n();
   const { user } = useAuth();
+  const { myName, team, isAdmin, deptById } = useWs();
+  const [who, setWho] = useState('');
   const comments = useComments(board.id, card.id);
   const save = (data: Partial<Card>) => updateCard(board.id, card.id, data);
 
@@ -59,12 +63,12 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
     cardId: card.id,
     cardTitle: card.title,
     boardTitle: board.title,
-    fromName: user?.displayName || user?.email || '',
+    fromName: myName,
   });
   const toggle = (field: 'labelIds' | 'memberIds', id: string) => {
     const on = !card[field]?.includes(id);
     toggleCardArray(board.id, card.id, field, id, on);
-    if (field === 'memberIds' && on && id !== user?.uid) sendNotification(id, { ...notifyBase(), type: 'assigned' });
+    if (field === 'memberIds' && on && id !== user?.uid && !users[id]?.placeholder) sendNotification(id, { ...notifyBase(), type: 'assigned' });
   };
 
   const setChecklists = (fn: (cls: Checklist[]) => Checklist[]) => save({ checklists: fn(card.checklists || []) });
@@ -146,6 +150,31 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
               </div>
             </div>
             <div className="fact">
+              <div className="fact-label">{t.department}</div>
+              <div className="row wrap">
+                {isAdmin ? (
+                  <>
+                    {team.departments.map((d) => (
+                      <button
+                        key={d.id}
+                        className={'dept-pick' + (card.departmentId === d.id ? ' on' : '')}
+                        style={{ ['--dept' as string]: d.color }}
+                        onClick={() => save({ departmentId: card.departmentId === d.id ? null : d.id })}
+                      >
+                        {d.name}
+                      </button>
+                    ))}
+                  </>
+                ) : card.departmentId && deptById[card.departmentId] ? (
+                  <span className="label-pill" style={{ background: deptById[card.departmentId].color }}>
+                    {deptById[card.departmentId].name}
+                  </span>
+                ) : (
+                  <span className="muted small">{t.noDepartment}</span>
+                )}
+              </div>
+            </div>
+            <div className="fact">
               <div className="fact-label">{t.dueDate}</div>
               <div className="row">
                 {card.dueDate && (
@@ -171,8 +200,15 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
 
           {picker === 'members' && (
             <div className="picker">
-              {Object.values(users)
-                .filter((u) => board.memberIds.includes(u.uid))
+              <input
+                className="picker-search"
+                placeholder={t.searchName}
+                value={who}
+                onChange={(e) => setWho(e.target.value)}
+                autoFocus
+              />
+              {teamList(users)
+                .filter((u) => !who.trim() || u.displayName.toLowerCase().includes(who.trim().toLowerCase()))
                 .map((u) => (
                   <button
                     key={u.uid}
@@ -348,14 +384,14 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
             onSubmit={(e) => {
               e.preventDefault();
               if (!comment.trim() || !user) return;
-              addComment(board.id, card.id, comment.trim(), user);
+              addComment(board.id, card.id, comment.trim(), { ...user, displayName: myName });
               (card.memberIds ?? [])
                 .filter((id) => id !== user.uid)
                 .forEach((id) => sendNotification(id, { ...notifyBase(), type: 'comment', text: comment.trim().slice(0, 140) }));
               setComment('');
             }}
           >
-            <Avatar user={{ displayName: user?.displayName ?? '', photoURL: user?.photoURL }} size={30} />
+            <Avatar user={{ displayName: myName, photoURL: user?.photoURL }} size={30} />
             <textarea rows={2} value={comment} placeholder={t.writeComment} onChange={(e) => setComment(e.target.value)} />
             <button className="btn primary" type="submit" disabled={!comment.trim()}>
               {t.send}

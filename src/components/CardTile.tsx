@@ -4,6 +4,7 @@ import type { AppUser, Board, Card } from '../types';
 import { formatDate, useI18n } from '../i18n';
 import Avatar from './Avatar';
 import Icon from './Icon';
+import { useWs } from '../hooks';
 
 export function dueState(card: Card): 'done' | 'overdue' | 'soon' | 'normal' {
   if (!card.dueDate) return 'normal';
@@ -29,6 +30,8 @@ export function CardFace({ card, board, users, done }: Omit<Props, 'onOpen'>) {
   const doneItems = items.filter((i) => i.done).length;
   const due = dueState(card);
   const members = card.memberIds ?? [];
+  const deptById = useWs()?.deptById;
+  const dept = card.departmentId ? deptById?.[card.departmentId] : undefined;
   return (
     <>
       {card.coverColor && <div className="card-cover" style={{ background: card.coverColor }} />}
@@ -46,8 +49,13 @@ export function CardFace({ card, board, users, done }: Omit<Props, 'onOpen'>) {
           </span>
         )}
       </div>
-      {labels.length > 0 && (
+      {(labels.length > 0 || dept) && (
         <div className="card-labels">
+          {dept && (
+            <span className="label-chip dept-chip" style={{ background: dept.color }}>
+              {dept.name}
+            </span>
+          )}
           {labels.map((l) => (
             <span key={l.id} className={'label-chip' + (l.name ? '' : ' bare')} style={{ background: l.color }} title={l.name}>
               {l.name}
@@ -96,6 +104,8 @@ export function CardFace({ card, board, users, done }: Omit<Props, 'onOpen'>) {
 
 export default function CardTile(props: Props) {
   const { card, onOpen } = props;
+  const deptById = useWs()?.deptById;
+  const dept = card.departmentId ? deptById?.[card.departmentId] : undefined;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `card:${card.id}`,
     data: { type: 'card', listId: card.listId },
@@ -103,8 +113,8 @@ export default function CardTile(props: Props) {
   return (
     <div
       ref={setNodeRef}
-      className={'card' + (isDragging ? ' dragging' : '') + (props.done ? ' is-done' : '')}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={'card' + (isDragging ? ' dragging' : '') + (props.done ? ' is-done' : '') + (dept ? ' has-dept' : '')}
+      style={{ transform: CSS.Translate.toString(transform), transition, ...(dept ? { ['--dept' as string]: dept.color } : {}) }}
       onClick={onOpen}
       {...attributes}
       {...listeners}

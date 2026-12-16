@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, googleProvider, isConfigured } from './firebase';
 
 interface AuthCtx {
@@ -25,11 +25,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       if (u) {
         // Keep a public profile so teammates can be added to boards and cards.
+        const ref = doc(db, 'users', u.uid);
+        const prev = await getDoc(ref).catch(() => null);
+        const chosen = prev?.exists() && prev.data().nameChosen;
         await setDoc(
-          doc(db, 'users', u.uid),
+          ref,
           {
             uid: u.uid,
-            displayName: u.displayName || u.email || 'User',
+            // after the person picked their name, keep it
+            ...(chosen ? {} : { displayName: u.displayName || u.email || 'User' }),
             email: (u.email || '').toLowerCase(),
             photoURL: u.photoURL || null,
             lastSeen: serverTimestamp(),

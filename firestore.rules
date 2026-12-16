@@ -12,17 +12,41 @@ service cloud.firestore {
         request.auth.token.email.lower() in get(/databases/$(database)/documents/config/access).data.emails
       );
     }
-    function boardData(b) { return get(/databases/$(database)/documents/boards/$(b)).data; }
-    function isMember(b) { return allowed() && request.auth.uid in boardData(b).memberIds; }
+    // config/team: { admins: [uid], departments: [{id, name, color}] }
+    function team() { return get(/databases/$(database)/documents/config/team).data; }
+    function isAdmin() { return allowed() && request.auth.uid in team().admins; }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
-    match /config/{doc} {
+    match /config/access {
       allow read: if signedIn();
-      allow write: if false; // edit from the Firebase console only
+      allow write: if isAdmin();
+    }
+    match /config/team {
+      allow read: if allowed();
+      // The first person to open the app becomes its admin.
+      allow create: if allowed() && request.resource.data.admins == [request.auth.uid];
+      allow update: if isAdmin();
     }
 
     match /users/{userId} {
       allow read: if allowed();
-      allow write: if allowed() && request.auth.uid == userId;
+      allow create: if allowed() && (
+        request.auth.uid == userId ||
+        // names brought over from Trello, before the person signs in
+        (userId.matches('trello_.*') && request.resource.data.placeholder == true)
+      );
+      allow update: if allowed() && (
+        // you edit your own profile; your department is set by an admin (or copied from
+        // the Trello name you claim on first sign-in)
+        (request.auth.uid == userId && (
+          request.resource.data.get('departmentId', null) == resource.data.get('departmentId', null) ||
+          resource.data.get('nameChosen', false) == false)) ||
+        isAdmin() ||
+        // claiming a Trello name on first sign-in
+        (resource.data.placeholder == true && resource.data.get('claimedBy', null) == null
+          && onlyChanges(['claimedBy']) && request.resource.data.claimedBy == request.auth.uid)
+      );
+      allow delete: if isAdmin();
 
       // In-app notifications: any teammate can create one for you; only you can read or clear them.
       match /notifications/{nid} {
@@ -31,18 +55,24 @@ service cloud.firestore {
       }
     }
 
+    // One team: everybody allowed in the app sees and edits every board.
     match /boards/{boardId} {
-      allow read: if allowed() && request.auth.uid in resource.data.memberIds;
-      allow create: if allowed()
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.memberIds == [request.auth.uid];
-      allow update: if allowed() && request.auth.uid in resource.data.memberIds
-        && request.resource.data.ownerId == resource.data.ownerId
-        && resource.data.ownerId in request.resource.data.memberIds;
-      allow delete: if allowed() && request.auth.uid == resource.data.ownerId;
+      allow read: if allowed();
+      allow create: if allowed() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if allowed() && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if allowed() && (request.auth.uid == resource.data.ownerId || isAdmin());
 
-      match /{sub=**} {
-        allow read, write: if isMember(boardId);
+      match /lists/{listId} {
+        allow read, write: if allowed();
+      }
+      match /cards/{cardId} {
+        allow read, delete: if allowed();
+        // only admins put a task in a department
+        allow create: if allowed() && (request.resource.data.get('departmentId', null) == null || isAdmin());
+        allow update: if allowed() && (request.resource.data.get('departmentId', null) == resource.data.get('departmentId', null) || isAdmin());
+        match /comments/{commentId} {
+          allow read, write: if allowed();
+        }
       }
     }
   }
