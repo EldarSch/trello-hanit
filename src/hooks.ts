@@ -66,7 +66,11 @@ export function useWorkspace() {
   useEffect(() => {
     if (uid && team.missing) ensureTeamConfig(uid).catch(() => undefined);
   }, [uid, team.missing]);
-  const deptById = useMemo(() => Object.fromEntries(team.departments.map((d) => [d.id, d])), [team.departments]);
+  // Departments switched off: behave as if there are none (data stays in place)
+  const deptById = useMemo(
+    () => (brand.features.departments ? Object.fromEntries(team.departments.map((d) => [d.id, d])) : {}),
+    [team.departments],
+  );
   const boardById = useMemo(() => Object.fromEntries((boards ?? []).map((b) => [b.id, b])), [boards]);
   const myCards = useMemo(() => cards.filter((c) => user && c.memberIds?.includes(user.uid)), [cards, user]);
   const reminders = useMemo(

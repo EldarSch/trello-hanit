@@ -149,6 +149,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
                 </button>
               </div>
             </div>
+            {brand.features.departments && (
             <div className="fact">
               <div className="fact-label">{t.department}</div>
               <div className="row wrap">
@@ -174,6 +175,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
                 )}
               </div>
             </div>
+            )}
             <div className="fact">
               <div className="fact-label">{t.dueDate}</div>
               <div className="row">
@@ -451,9 +453,15 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
           )}
           <hr />
           <button
+            className={'btn' + (card.completed ? ' done-on' : '')}
+            onClick={() => save(card.completed ? { completed: false, completedAt: 0 } : { completed: true, completedAt: Date.now() })}
+          >
+            {card.completed ? '↺ ' + t.markNotDone : '✓ ' + t.markDone}
+          </button>
+          <button
             className="btn"
             onClick={() => {
-              save({ archived: true });
+              save({ archived: true, archivedAt: Date.now() });
               onClose();
             }}
           >

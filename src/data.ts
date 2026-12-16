@@ -100,6 +100,20 @@ export function useCards(boardId: string) {
   return cards;
 }
 
+/** Cards that were moved to the archive (newest first). */
+export function useArchivedCards(boardId: string, on = true) {
+  const [cards, setCards] = useState<Card[]>([]);
+  useEffect(() => {
+    if (!on) return;
+    return onSnapshot(
+      query(collection(db, 'boards', boardId, 'cards'), where('archived', '==', true)),
+      (s) => setCards(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Card).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))),
+      () => setCards([]),
+    );
+  }, [boardId, on]);
+  return cards;
+}
+
 export function useComments(boardId: string, cardId: string) {
   const [comments, setComments] = useState<Comment[]>([]);
   useEffect(

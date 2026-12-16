@@ -66,6 +66,16 @@ export const useCards = (boardId: string) =>
     [boardId],
   );
 
+export const useArchivedCards = (boardId: string, _on = true) =>
+  useLive<Card[]>(
+    () =>
+      Object.values(db.cards)
+        .filter((c) => c.boardId === boardId && c.archived)
+        .sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))
+        .map((c) => ({ ...(strip(c, 'boardId') as Card) })),
+    [boardId],
+  );
+
 export const useComments = (_boardId: string, cardId: string) =>
   useLive<Comment[]>(
     () =>

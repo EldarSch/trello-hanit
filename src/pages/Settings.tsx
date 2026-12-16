@@ -1,3 +1,4 @@
+import { brand } from '../brand';
 import { useState } from 'react';
 import { saveDepartments, uid as newId } from '../data';
 import type { Department } from '../types';
@@ -54,7 +55,7 @@ export default function Settings() {
           ))}
         </select>
       </section>
-      {isAdmin && <DepartmentsEditor departments={team.departments} />}
+      {isAdmin && brand.features.departments && <DepartmentsEditor departments={team.departments} />}
       <section className="panel settings">
         <h3>{t.settingsData}</h3>
         <button className="btn" onClick={() => setImporting(true)}>

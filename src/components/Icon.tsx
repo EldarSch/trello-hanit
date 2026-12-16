@@ -15,6 +15,7 @@ const paths: Record<string, string> = {
   chevron: 'M6 9l6 6 6-6',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   check: 'M5 12.5l4.5 4.5L19 7',
+  archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
   plus: 'M12 5v14M5 12h14',
   dots: 'M5 12h.01M12 12h.01M19 12h.01',

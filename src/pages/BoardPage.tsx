@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   closestCenter,
   closestCorners,
   DndContext,
   DragOverlay,
+  pointerWithin,
+  useDroppable,
   KeyboardSensor,
   MouseSensor,
   TouchSensor,
@@ -21,6 +24,7 @@ import { useI18n } from '../i18n';
 import { go } from '../router';
 import type { Card } from '../types';
 import ListColumn from '../components/ListColumn';
+import ArchiveModal from '../components/ArchiveModal';
 import InlineAdd from '../components/InlineAdd';
 import { CardFace } from '../components/CardTile';
 import CardModal from '../components/CardModal';
@@ -28,6 +32,8 @@ import BoardSettings from '../components/BoardSettings';
 import BoardSwitcher from '../components/BoardSwitcher';
 import Icon from '../components/Icon';
 import { useWs } from '../hooks';
+import { brand } from '../brand';
+import { onUndoOffer } from '../undo';
 
 const strip = (id: string) => id.split(':')[1];
 
@@ -41,6 +47,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   const users = ws.users;
   const [dept, setDept] = useState('');
   const [settings, setSettings] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState('');
   const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null);
@@ -50,6 +57,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
     setUndo({ text, run });
     undoTimer.current = window.setTimeout(() => setUndo(null), 7000);
   };
+  useEffect(() => onUndoOffer((o) => offerUndo(o.text, o.run)), []);
   useEffect(() => () => clearTimeout(undoTimer.current), []);
   const [searching, setSearching] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -90,7 +98,13 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
         droppableContainers: args.droppableContainers.filter((c) => String(c.id).startsWith('list:')),
       });
     }
-    return closestCorners(args);
+    // Finger (or mouse) over the archive bar at the top wins
+    const archive = args.droppableContainers.filter((c) => c.id === ARCHIVE_ID);
+    if (archive.length && args.pointerCoordinates) {
+      const hit = pointerWithin({ ...args, droppableContainers: archive });
+      if (hit.length) return hit;
+    }
+    return closestCorners({ ...args, droppableContainers: args.droppableContainers.filter((c) => c.id !== ARCHIVE_ID) });
   };
 
   const findList = (id: string) => {
@@ -182,7 +196,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   };
 
   const onDragOver = ({ active: a, over }: DragOverEvent) => {
-    if (!over || String(a.id).startsWith('list:')) return;
+    if (!over || String(a.id).startsWith('list:') || over.id === ARCHIVE_ID) return;
     const from = findList(String(a.id));
     const to = findList(String(over.id));
     if (!from || !to || from === to) return;
@@ -201,6 +215,14 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
     setActive(null);
     if (!over) return;
     const oid = String(over.id);
+
+    if (oid === ARCHIVE_ID && aid.startsWith('card:')) {
+      const cid = strip(aid);
+      updateCard(boardId, cid, { archived: true, archivedAt: Date.now() });
+      navigator.vibrate?.(20);
+      offerUndo(t.cardArchived, () => updateCard(boardId, cid, { archived: false }));
+      return;
+    }
 
     if (aid.startsWith('list:')) {
       const oldIdx = listOrder.indexOf(strip(aid));
@@ -302,6 +324,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
         <button className={'glass-btn hide-mobile' + (onlyMine ? ' on' : '')} onClick={() => setOnlyMine((v) => !v)}>
           <Icon name="filter" size={18} /> <span className="hide-sm">{t.filterMine}</span>
         </button>
+        {brand.features.departments && (
         <select
           className={'glass-btn dept-filter' + (dept ? ' on' : '')}
           value={dept}
@@ -317,6 +340,10 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
           ))}
           <option value="none">{t.noDepartment}</option>
         </select>
+        )}
+        <button className="glass-btn icon-only" onClick={() => setShowArchive(true)} aria-label={t.viewArchive} title={t.viewArchive}>
+          <Icon name="archive" size={20} />
+        </button>
         <button className="glass-btn icon-only" onClick={() => setSettings(true)} aria-label={t.boardMembers}>
           <Icon name="users" size={20} />
         </button>
@@ -359,7 +386,9 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
             <InlineAdd label={t.addList} placeholder={t.listTitle} onAdd={addList} />
           </div>
         </div>
-        <DragOverlay>
+        {activeCard && createPortal(<ArchiveZone label={t.dropToArchive} />, document.body)}
+        {createPortal(
+        <DragOverlay zIndex={1000}>
           {activeCard && (
             <div
               className={'card overlay' + (activeCard.departmentId && ws.deptById[activeCard.departmentId] ? ' has-dept' : '')}
@@ -375,12 +404,15 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
               </header>
             </section>
           )}
-        </DragOverlay>
+        </DragOverlay>,
+          document.body,
+        )}
       </DndContext>
 
       {openCard && (
         <CardModal card={openCard} board={board} lists={lists} users={users} onClose={() => go(`/b/${boardId}`)} />
       )}
+      {showArchive && <ArchiveModal boardId={boardId} lists={lists} onClose={() => setShowArchive(false)} />}
       {settings && <BoardSettings board={board} users={users} onClose={() => setSettings(false)} />}
       {undo && (
         <div className="undo-toast" role="status">
@@ -397,6 +429,19 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+const ARCHIVE_ID = 'archive';
+
+/** Bar at the top of the screen while a card is dragged: drop it there to archive (like Trello). */
+function ArchiveZone({ label }: { label: string }) {
+  const { setNodeRef, isOver } = useDroppable({ id: ARCHIVE_ID });
+  return (
+    <div ref={setNodeRef} className={'archive-zone' + (isOver ? ' over' : '')}>
+      <Icon name="archive" size={22} />
+      <span>{label}</span>
     </div>
   );
 }

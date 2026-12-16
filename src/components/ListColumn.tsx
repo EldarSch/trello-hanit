@@ -31,6 +31,7 @@ export default function ListColumn({ list, cards, allCards, board, users, onAddC
   });
 
   const done = isDoneList(list.title);
+  const bottomPos = cards.length ? Math.max(...cards.map((c) => c.pos)) + 1024 : undefined;
   const saveTitle = () => {
     setEditing(false);
     const v = title.trim();
@@ -87,7 +88,15 @@ export default function ListColumn({ list, cards, allCards, board, users, onAddC
       <SortableContext items={cards.map((c) => `card:${c.id}`)} strategy={verticalListSortingStrategy}>
         <div className="list-cards">
           {cards.map((c) => (
-            <CardTile key={c.id} card={c} board={board} users={users} done={done} onOpen={() => onOpenCard(c.id)} />
+            <CardTile
+              key={c.id}
+              card={c}
+              board={board}
+              users={users}
+              done={done}
+              bottomPos={bottomPos}
+              onOpen={() => onOpenCard(c.id)}
+            />
           ))}
         </div>
       </SortableContext>

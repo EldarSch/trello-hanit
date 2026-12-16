@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { AppUser, Board, Card } from '../types';
@@ -5,6 +6,8 @@ import { formatDate, useI18n } from '../i18n';
 import Avatar from './Avatar';
 import Icon from './Icon';
 import { useWs } from '../hooks';
+import { updateCard } from '../data';
+import { offerUndo } from '../undo';
 
 export function dueState(card: Card): 'done' | 'overdue' | 'soon' | 'normal' {
   if (!card.dueDate) return 'normal';
@@ -21,10 +24,48 @@ interface Props {
   users: Record<string, AppUser>;
   done?: boolean;
   onOpen?: () => void;
+  /** Position just under the last card of the list (completed cards go there) */
+  bottomPos?: number;
 }
 
-export function CardFace({ card, board, users, done }: Omit<Props, 'onOpen'>) {
-  const { lang } = useI18n();
+const stop = (e: SyntheticEvent) => e.stopPropagation();
+
+/** The round "done" button at the start of a card title */
+function DoneCircle({ checked, onToggle, label }: { checked: boolean; onToggle?: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      className={'done-circle' + (checked ? ' checked' : '')}
+      aria-pressed={checked}
+      aria-label={label}
+      title={label}
+      onPointerDown={stop}
+      onMouseDown={stop}
+      onTouchStart={stop}
+      onKeyDown={stop}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle?.();
+      }}
+    >
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+        <circle className="dc-ring" cx="12" cy="12" r="10" />
+        <path className="dc-check" d="M7 12.5l3.3 3.3L17 9" />
+      </svg>
+    </button>
+  );
+}
+
+export function CardFace({
+  card,
+  board,
+  users,
+  done,
+  checked,
+  onToggleDone,
+}: Omit<Props, 'onOpen' | 'bottomPos'> & { checked?: boolean; onToggleDone?: () => void }) {
+  const { lang, t } = useI18n();
+  const isChecked = checked ?? !!card.completed;
   const labels = board.labels.filter((l) => card.labelIds?.includes(l.id));
   const items = card.checklists?.flatMap((c) => c.items) ?? [];
   const doneItems = items.filter((i) => i.done).length;
@@ -36,6 +77,7 @@ export function CardFace({ card, board, users, done }: Omit<Props, 'onOpen'>) {
     <>
       {card.coverColor && <div className="card-cover" style={{ background: card.coverColor }} />}
       <div className="card-top">
+        {!done && <DoneCircle checked={isChecked} onToggle={onToggleDone} label={isChecked ? t.markNotDone : t.markDone} />}
         <div className="card-title" dir="auto">
           {card.title}
         </div>
@@ -103,7 +145,40 @@ export function CardFace({ card, board, users, done }: Omit<Props, 'onOpen'>) {
 }
 
 export default function CardTile(props: Props) {
-  const { card, onOpen } = props;
+  const { card, onOpen, board, bottomPos } = props;
+  const { t } = useI18n();
+  // done animation: tick the circle, fold the card away, then it lands at the bottom
+  const [phase, setPhase] = useState<'idle' | 'checking' | 'leaving'>('idle');
+  const [landed, setLanded] = useState(false);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const wasCompleted = useRef(!!card.completed);
+  useEffect(() => {
+    if (card.completed && !wasCompleted.current && card.completedAt && Date.now() - card.completedAt < 3000) {
+      setLanded(true);
+      timers.current.push(window.setTimeout(() => setLanded(false), 1100));
+    }
+    wasCompleted.current = !!card.completed;
+  }, [card.completed, card.completedAt]);
+  const toggleDone = () => {
+    if (phase !== 'idle') return;
+    if (card.completed) {
+      updateCard(board.id, card.id, { completed: false, completedAt: 0 });
+      return;
+    }
+    navigator.vibrate?.(12);
+    setPhase('checking');
+    const prevPos = card.pos;
+    timers.current.push(window.setTimeout(() => setPhase('leaving'), 650));
+    timers.current.push(
+      window.setTimeout(() => {
+        const pos = bottomPos !== undefined && bottomPos > card.pos ? bottomPos : card.pos;
+        updateCard(board.id, card.id, { completed: true, completedAt: Date.now(), pos });
+        offerUndo(t.cardDone, () => updateCard(board.id, card.id, { completed: false, completedAt: 0, pos: prevPos }));
+        setPhase('idle');
+      }, 950),
+    );
+  };
   const deptById = useWs()?.deptById;
   const dept = card.departmentId ? deptById?.[card.departmentId] : undefined;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -113,13 +188,29 @@ export default function CardTile(props: Props) {
   return (
     <div
       ref={setNodeRef}
-      className={'card' + (isDragging ? ' dragging' : '') + (props.done ? ' is-done' : '') + (dept ? ' has-dept' : '')}
+      className={
+        'card' +
+        (isDragging ? ' dragging' : '') +
+        (props.done ? ' is-done' : '') +
+        (dept ? ' has-dept' : '') +
+        (card.completed || phase !== 'idle' ? ' is-completed' : '') +
+        (phase === 'checking' ? ' checking' : '') +
+        (phase === 'leaving' ? ' leaving' : '') +
+        (landed ? ' landed' : '')
+      }
       style={{ transform: CSS.Translate.toString(transform), transition, ...(dept ? { ['--dept' as string]: dept.color } : {}) }}
       onClick={onOpen}
       {...attributes}
       {...listeners}
     >
-      <CardFace {...props} />
+      <CardFace
+        card={card}
+        board={board}
+        users={props.users}
+        done={props.done}
+        checked={!!card.completed || phase !== 'idle'}
+        onToggleDone={toggleDone}
+      />
     </div>
   );
 }

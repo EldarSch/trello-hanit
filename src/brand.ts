@@ -14,6 +14,8 @@ export const brand = {
   logo,
   /** Bottom background picture (ship at sunset) */
   background: sea,
+  /** Turn parts of the app on or off. Departments are hidden for now (Eldar will set them up later). */
+  features: { departments: false },
   /** Words that mark a list as "done" (green header, check marks on its cards) */
   doneListWords: ['הושלם', 'בוצע', 'סיום', 'done', 'complete'],
   /** Background colors offered when creating a board */

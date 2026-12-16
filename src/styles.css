@@ -469,14 +469,8 @@ button.picker-row:hover { background: color-mix(in srgb, var(--text) 6%, transpa
   }
   [dir='rtl'] .sidebar { flex-direction: row; }
   .side-anchor { display: none; }
-  .nav-toggle {
-    position: absolute; top: -26px; left: 10px; margin: 0; width: 44px; height: 26px; border-radius: 10px 10px 0 0;
-    border: 1px solid rgba(255, 255, 255, 0.12); border-bottom: 0; background: rgba(6, 14, 30, 0.96); color: #cfe0f7;
-  }
-  .nav-toggle svg, .shell.nav-collapsed .nav-toggle svg { transform: none; }
-  .shell.nav-collapsed .nav-toggle svg { transform: rotate(180deg); }
-  .shell.nav-collapsed .sidebar { transform: translateY(100%); }
-  .shell.nav-collapsed .main { padding-bottom: env(safe-area-inset-bottom); }
+  /* phones: the bottom tab bar is always shown (Eldar's ask), no collapse button */
+  .nav-toggle { display: none; }
   .shell.nav-collapsed .nav-label { display: inline; }
   .shell.nav-collapsed .nav-item { padding: 6px 2px; }
   .nav-item { flex: 1; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 0.7rem; }
@@ -540,3 +534,47 @@ button.picker-row:hover { background: color-mix(in srgb, var(--text) 6%, transpa
 @media (max-width: 760px) {
   .undo-toast { bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom)); }
 }
+
+/* Round "done" button on cards: tick animation, fold away, land at the bottom */
+.done-circle {
+  flex: none; width: 30px; height: 30px; margin: -4px -4px -4px 0; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; cursor: pointer; border-radius: 50%; color: #8792a6;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+[dir='rtl'] .done-circle { margin: -4px 0 -4px -4px; }
+.done-circle:hover { color: var(--ok); }
+.done-circle svg { overflow: visible; }
+.dc-ring { fill: transparent; stroke: currentColor; stroke-width: 1.8; transition: fill 0.25s ease, stroke 0.25s ease; }
+.dc-check { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset 0.3s ease 0.12s; }
+.done-circle.checked { color: var(--ok); }
+.done-circle.checked .dc-ring { fill: var(--ok); stroke: var(--ok); }
+.done-circle.checked .dc-check { stroke-dashoffset: 0; }
+.card.checking .done-circle { animation: dc-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes dc-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.card.checking { box-shadow: 0 0 0 2px var(--ok), 0 2px 8px rgba(0, 0, 0, 0.3); }
+.card.is-completed .card-title { text-decoration: line-through; text-decoration-thickness: 2px; opacity: 0.6; transition: opacity 0.3s; }
+.card.is-completed:not(.checking):not(.leaving) { opacity: 0.82; }
+.card.leaving { animation: card-fold 0.3s ease-in forwards; pointer-events: none; }
+@keyframes card-fold { to { opacity: 0; transform: scale(0.92) translateY(14px); } }
+.card.landed { animation: card-land 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2); box-shadow: 0 0 0 2px var(--ok), 0 2px 8px rgba(0, 0, 0, 0.3); }
+@keyframes card-land { from { opacity: 0; transform: translateY(-26px) scale(0.96); } to { opacity: 0.82; transform: none; } }
+
+/* Drop a dragged card on this bar to archive it */
+.archive-zone {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 800; height: calc(86px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top); display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: rgba(120, 32, 32, 0.88); color: #fff; font-weight: 700; font-size: 1rem;
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.45); animation: az-in 0.2s ease-out;
+}
+.archive-zone.over { background: rgba(214, 48, 48, 0.96); border-bottom-style: solid; }
+.archive-zone.over svg { transform: scale(1.2); }
+@keyframes az-in { from { transform: translateY(-100%); } to { transform: none; } }
+
+.archive-modal .modal-title { display: flex; align-items: center; gap: 8px; }
+.archive-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; }
+.archive-item { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.archive-info { flex: 1; min-width: 0; }
+.archive-title { font-weight: 600; overflow-wrap: anywhere; }
+.archive-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.icon-btn.danger { color: #c62828; }
+.archive-modal .pill { background: rgba(0, 0, 0, 0.08); color: inherit; }

@@ -1,3 +1,4 @@
+import { brand } from '../brand';
 import { useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { dueGroup, useWs } from '../hooks';
@@ -28,8 +29,8 @@ export default function Team() {
 
   // One section per department, then everybody without one
   const groups = [
-    ...team.departments.map((d) => ({ id: d.id, name: d.name, color: d.color })),
-    { id: '', name: t.noDepartment, color: '' },
+    ...(brand.features.departments ? team.departments : []).map((d) => ({ id: d.id, name: d.name, color: d.color })),
+    { id: '', name: brand.features.departments ? t.noDepartment : '', color: '' },
   ]
     .map((g) => ({
       ...g,
@@ -45,14 +46,16 @@ export default function Team() {
         <h2 className="page-title">{t.navTeam}</h2>
         <span className="pill">{people.length}</span>
       </div>
-      {isAdmin && <p className="muted small admin-hint">{t.adminHint}</p>}
+      {isAdmin && brand.features.departments && <p className="muted small admin-hint">{t.adminHint}</p>}
       {groups.map((g) => (
         <section key={g.id || 'none'} className="team-group">
+          {g.name && (
           <h3 className="team-group-title">
             {g.color && <span className="dept-dot" style={{ background: g.color }} />}
             {g.name}
             <span className="pill">{g.people.length}</span>
           </h3>
+          )}
           <div className="team-grid">
             {g.people.map((p) => (
               <section
@@ -78,6 +81,7 @@ export default function Team() {
                   <>
                     {isAdmin && (
                       <div className="person-admin">
+                        {brand.features.departments && (
                         <select
                           value={p.user.departmentId ?? ''}
                           onChange={(e) => setUserDepartment(p.id, e.target.value || null)}
@@ -90,6 +94,7 @@ export default function Team() {
                             </option>
                           ))}
                         </select>
+                        )}
                         {!p.user.placeholder && (
                           <label className="row">
                             <input

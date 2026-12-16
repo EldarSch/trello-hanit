@@ -90,6 +90,10 @@ export interface Card {
   coverColor?: string | null;
   departmentId?: string | null;
   archived?: boolean;
+  archivedAt?: number;
+  /** Marked as done with the round check button */
+  completed?: boolean;
+  completedAt?: number;
   createdBy: string;
   createdAt?: Timestamp;
 }
