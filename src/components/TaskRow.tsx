@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatDate, useI18n } from '../i18n';
 import { dueGroup, useWs } from '../hooks';
-import { go } from '../router';
+import { openCard } from '../router';
 import { updateCard } from '../data';
 import { offerUndo } from '../undo';
 import { logActivity } from '../activity';
@@ -46,7 +46,7 @@ export default function TaskRow({ card }: { card: BoardCard }) {
   return (
     <div className={'task-row' + (checked ? ' is-completed' : '') + (checking ? ' checking' : '')}>
       <DoneCircle checked={checked} onToggle={toggle} label={checked ? t.markNotDone : t.markDone} />
-      <button className="task-open" onClick={() => go(`/b/${card.boardId}/c/${card.id}`)}>
+      <button className="task-open" onClick={() => openCard(card.boardId, card.id)}>
         <span className={'task-dot ' + g} aria-hidden />
         <span className="task-main">
           <span className="task-title" dir="auto">

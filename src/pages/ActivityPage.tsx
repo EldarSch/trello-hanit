@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useActivity, type Activity } from '../activity';
 import { formatDate, useI18n } from '../i18n';
-import { go } from '../router';
+import { openCard } from '../router';
 import { useWs } from '../hooks';
 import Avatar from '../components/Avatar';
 import Icon, { type IconName } from '../components/Icon';
@@ -97,7 +97,7 @@ export default function ActivityPage() {
                     key={a.id}
                     className={'activity-row type-' + a.type}
                     disabled={!clickable}
-                    onClick={() => clickable && go(`/b/${a.boardId}/c/${a.cardId}`)}
+                    onClick={() => clickable && openCard(a.boardId!, a.cardId!)}
                   >
                     <span className="activity-avatar">
                       <Avatar user={users[a.actorId] ?? { displayName: a.actorName, photoURL: null }} size={34} />

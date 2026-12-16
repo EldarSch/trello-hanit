@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { formatDate, useI18n } from '../i18n';
 import { useWs } from '../hooks';
 import { markNotificationsRead } from '../data';
-import { go } from '../router';
+import { openCard } from '../router';
 import TaskRow from '../components/TaskRow';
 import Avatar from '../components/Avatar';
 import Icon from '../components/Icon';
@@ -51,7 +51,7 @@ export default function Notifications() {
             <button
               key={n.id}
               className={'notif' + (n.read ? '' : ' unread')}
-              onClick={() => go(`/b/${n.boardId}/c/${n.cardId}`)}
+              onClick={() => openCard(n.boardId, n.cardId)}
             >
               <Avatar user={{ displayName: n.fromName }} size={36} />
               <span className="notif-main">

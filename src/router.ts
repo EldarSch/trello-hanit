@@ -29,9 +29,28 @@ export function useRoute() {
   };
 }
 
+// Where to go back to when a card that was opened from another screen
+// (My tasks, Notifications, Activity) is closed.
+let returnTo: string | null = null;
+
 export const go = (path: string) => {
+  if (!/\/c\//.test(path)) returnTo = null;
   if (MEMORY) {
     memoryPath = path;
     window.dispatchEvent(new Event(EVENT));
   } else window.location.hash = path;
+};
+
+/** Open a card, remembering the current screen so closing it comes back here. */
+export const openCard = (boardId: string, cardId: string) => {
+  const here = current() || '/';
+  const fromBoard = here === `/b/${boardId}` || here.startsWith(`/b/${boardId}/`);
+  go(`/b/${boardId}/c/${cardId}`);
+  returnTo = fromBoard ? null : here;
+};
+
+/** Close the open card: back to the screen it was opened from, or to its board. */
+export const closeCard = (boardId: string) => {
+  const back = returnTo;
+  go(back ?? `/b/${boardId}`);
 };

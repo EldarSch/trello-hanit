@@ -21,7 +21,7 @@ import { arrayMove, horizontalListSortingStrategy, SortableContext, sortableKeyb
 import { useAuth } from '../auth';
 import { createCard, createList, posBetween, updateCard, updateList, useBoard, useCards, useLists } from '../data';
 import { useI18n } from '../i18n';
-import { go } from '../router';
+import { go, closeCard } from '../router';
 import type { Card } from '../types';
 import ListColumn from '../components/ListColumn';
 import ArchiveModal from '../components/ArchiveModal';
@@ -407,7 +407,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
       </DndContext>
 
       {openCard && (
-        <CardModal card={openCard} board={board} lists={lists} users={users} onClose={() => go(`/b/${boardId}`)} />
+        <CardModal card={openCard} board={board} lists={lists} users={users} onClose={() => closeCard(boardId)} />
       )}
       {showArchive && <ArchiveModal boardId={boardId} lists={lists} onClose={() => setShowArchive(false)} />}
       {settings && <BoardSettings board={board} users={users} onClose={() => setSettings(false)} />}
