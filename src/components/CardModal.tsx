@@ -17,6 +17,7 @@ import { formatDate, useI18n } from '../i18n';
 import type { AppUser, Board, Card, Checklist, List } from '../types';
 import Avatar from './Avatar';
 import Modal from './Modal';
+import { ask, notify } from '../dialogs';
 import { dueState } from './CardTile';
 
 interface Props {
@@ -61,14 +62,14 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
     if (!files || !user) return;
     for (const f of Array.from(files)) {
       if (f.size > MAX_UPLOAD_MB * 1024 * 1024) {
-        alert(`${f.name}: > ${MAX_UPLOAD_MB}MB`);
+        notify(`${f.name}: > ${MAX_UPLOAD_MB}MB`);
         continue;
       }
       setUpload(0);
       try {
         await uploadAttachment(board.id, card, f, user.uid, setUpload);
       } catch (e) {
-        alert(String(e));
+        notify(String(e));
       }
     }
     setUpload(null);
@@ -411,7 +412,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
           <button
             className="btn danger"
             onClick={() => {
-              if (!confirm(t.confirmDeleteCard)) return;
+              if (!ask(t.confirmDeleteCard)) return;
               onClose();
               deleteCard(board.id, card);
             }}

@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
 
-/** Tiny hash router: "#/" = boards list, "#/b/<id>" = board, "#/b/<id>/c/<cardId>" = open card. */
+/**
+ * Tiny router: "/" = boards list, "/b/<id>" = board, "/b/<id>/c/<cardId>" = open card.
+ * Uses the URL hash normally; the demo build keeps the route in memory instead.
+ */
+const MEMORY = import.meta.env.VITE_DEMO === 'true';
+let memoryPath = '/';
+const EVENT = 'app-route';
+
+const current = () => (MEMORY ? memoryPath : window.location.hash.replace(/^#/, ''));
+
 export function useRoute() {
-  const [hash, setHash] = useState(() => window.location.hash);
+  const [path, setPath] = useState(current);
   useEffect(() => {
-    const on = () => setHash(window.location.hash);
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
+    const on = () => setPath(current());
+    window.addEventListener(MEMORY ? EVENT : 'hashchange', on);
+    return () => window.removeEventListener(MEMORY ? EVENT : 'hashchange', on);
   }, []);
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const parts = path.split('/').filter(Boolean);
   return {
     boardId: parts[0] === 'b' ? parts[1] : undefined,
     cardId: parts[0] === 'b' && parts[2] === 'c' ? parts[3] : undefined,
@@ -16,5 +25,8 @@ export function useRoute() {
 }
 
 export const go = (path: string) => {
-  window.location.hash = path;
+  if (MEMORY) {
+    memoryPath = path;
+    window.dispatchEvent(new Event(EVENT));
+  } else window.location.hash = path;
 };

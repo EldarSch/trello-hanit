@@ -93,4 +93,5 @@ boards/{boardId}/cards/{cardId}/comments/{id}
 | `npm run dev` | שרת פיתוח |
 | `npm run build` | בדיקת טיפוסים ובנייה לתיקייה `dist` |
 | `npm run deploy` | בנייה והעלאה ל־Firebase |
+| `npm run build:demo` | גרסת הדגמה בקובץ HTML אחד עם נתוני דוגמה, בלי Firebase (`dist-demo/index.html`) |
 | `npm run emulators` / `npm run dev:emu` | הרצה מקומית מול אמולטור Firebase |

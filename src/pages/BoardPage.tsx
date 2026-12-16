@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   closestCenter,
   closestCorners,
@@ -46,6 +46,13 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   const [listOrder, setListOrder] = useState<string[]>([]);
   const [columns, setColumns] = useState<Record<string, string[]>>({});
   const [active, setActive] = useState<string | null>(null);
+
+  // Start at the first list once lists load (otherwise the scroll can stick to the "add list" end).
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const hasLists = listOrder.length > 0;
+  useEffect(() => {
+    if (hasLists) canvasRef.current?.scrollTo({ left: 0 });
+  }, [hasLists]);
 
   const cardMap = useMemo(() => Object.fromEntries(cards.map((c) => [c.id, c])), [cards]);
 
@@ -217,7 +224,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
         onDragEnd={onDragEnd}
         onDragCancel={() => setActive(null)}
       >
-        <div className="board-canvas">
+        <div className="board-canvas" ref={canvasRef}>
           <SortableContext items={listOrder.map((id) => `list:${id}`)} strategy={horizontalListSortingStrategy}>
             {listOrder
               .map((id) => listById[id])

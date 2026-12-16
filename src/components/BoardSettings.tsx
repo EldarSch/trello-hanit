@@ -7,6 +7,7 @@ import { go } from '../router';
 import type { AppUser, Board, Label } from '../types';
 import Avatar from './Avatar';
 import Modal from './Modal';
+import { ask } from '../dialogs';
 
 export default function BoardSettings({
   board,
@@ -126,7 +127,7 @@ export default function BoardSettings({
           <button
             className="btn danger"
             onClick={async () => {
-              if (!confirm(t.confirmDeleteBoard)) return;
+              if (!ask(t.confirmDeleteBoard)) return;
               onClose();
               go('/');
               await deleteBoard(board.id);

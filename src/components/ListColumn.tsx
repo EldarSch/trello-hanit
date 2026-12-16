@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import { deleteList, updateList } from '../data';
 import CardTile from './CardTile';
 import InlineAdd from './InlineAdd';
+import { ask } from '../dialogs';
 
 interface Props {
   list: List;
@@ -66,7 +67,7 @@ export default function ListColumn({ list, cards, allCards, board, users, onAddC
                   className="btn block danger"
                   onClick={() => {
                     setMenu(false);
-                    if (confirm(t.confirmDeleteList)) deleteList(board.id, list.id, allCards);
+                    if (ask(t.confirmDeleteList)) deleteList(board.id, list.id, allCards);
                   }}
                 >
                   {t.deleteList}

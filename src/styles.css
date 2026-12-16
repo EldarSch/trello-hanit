@@ -132,7 +132,7 @@ textarea { resize: vertical; width: 100%; }
 
 .board-canvas {
   flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 10px; padding: 12px;
-  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain; overflow-anchor: none;
   padding-bottom: calc(12px + env(safe-area-inset-bottom));
 }
 .list {

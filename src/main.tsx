@@ -6,7 +6,7 @@ import { I18nProvider } from './i18n';
 import { AuthProvider } from './auth';
 import './styles.css';
 
-registerSW({ immediate: true });
+if (import.meta.env.VITE_DEMO !== 'true') registerSW({ immediate: true });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
