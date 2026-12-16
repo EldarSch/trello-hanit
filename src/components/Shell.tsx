@@ -33,10 +33,19 @@ export default function Shell({ page, badge, children }: Props) {
   // Scrolling a list (or a page) down hides the big header, so more tasks fit.
   const mainRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
+  const compactRef = useRef(false);
+  compactRef.current = compact;
   useEffect(() => {
     const el = mainRef.current;
     if (!el) return;
     const last = new WeakMap<EventTarget, number>();
+    let lockUntil = 0;
+    const set = (v: boolean) => {
+      if (v === compactRef.current) return;
+      compactRef.current = v;
+      lockUntil = performance.now() + 450; // let the layout settle, no flicker
+      setCompact(v);
+    };
     const onScroll = (e: Event) => {
       const t = e.target as HTMLElement;
       if (!t || typeof t.scrollTop !== 'number') return;
@@ -44,8 +53,10 @@ export default function Shell({ page, badge, children }: Props) {
       const top = t.scrollTop;
       if (top === prev) return; // horizontal scrolling: ignore
       last.set(t, top);
-      if (top > 24 && top > prev) setCompact(true);
-      else if (top < 6) setCompact(false);
+      if (performance.now() < lockUntil) return;
+      // only hide the header for content that is clearly longer than the screen
+      if (top > 40 && top > prev && t.scrollHeight - t.clientHeight > 160) set(true);
+      else if (top < 4) set(false);
     };
     el.addEventListener('scroll', onScroll, { capture: true, passive: true });
     return () => el.removeEventListener('scroll', onScroll, { capture: true });

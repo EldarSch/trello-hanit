@@ -106,7 +106,7 @@ textarea { resize: vertical; width: 100%; }
   position: relative; height: 100%; color: var(--on-dark); overflow: hidden;
 }
 .sky {
-  position: fixed; inset: 0; z-index: 0;
+  position: fixed; inset: 0; z-index: 0; transform: translateZ(0);
   background:
     url('./assets/clouds.webp') center top / cover no-repeat,
     linear-gradient(180deg, #050d1d 0%, #0c1d3c 35%, #1b3260 62%, #0b1a36 100%);
@@ -158,7 +158,8 @@ textarea { resize: vertical; width: 100%; }
   background: #e5484d; color: #fff; font-size: 0.72rem; font-weight: 700; display: grid; place-items: center;
   box-shadow: 0 0 0 2px var(--navy-1);
 }
-.sidebar, .main, .nav-label { transition: all 0.25s ease; }
+.sidebar { transition: transform 0.25s ease, width 0.25s ease, top 0.25s ease; }
+.main { transition: margin-left 0.25s ease; }
 .nav-toggle {
   align-self: center; margin: 0 0 14px; width: 36px; height: 28px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(255, 255, 255, 0.06); color: var(--on-dark-muted); display: grid; place-items: center;
@@ -315,11 +316,13 @@ textarea { resize: vertical; width: 100%; }
 .list-header .icon-btn { color: var(--on-dark-muted); }
 .list-header .icon-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
 .list-title-input { flex: 1; font-weight: 700; padding: 4px 6px; color: var(--text); }
-.list-cards { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 6px; min-height: 8px; }
+.board-canvas.is-dragging { scroll-snap-type: none !important; }
+.list-cards { overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 6px; min-height: 8px; }
 
 .card {
   background: var(--surface); color: var(--text); border-radius: 10px; padding: 10px 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden; flex: none;
+  touch-action: manipulation;
 }
 .card:hover { box-shadow: 0 0 0 2px #4d9bff, 0 4px 12px rgba(0, 0, 0, 0.35); }
 .card.dragging { opacity: 0.35; }
@@ -452,6 +455,11 @@ button.picker-row:hover { background: color-mix(in srgb, var(--text) 6%, transpa
   .hide-sm { display: none; }
   .search { position: absolute; inset-inline: 10px; z-index: 5; width: auto; }
   .board-bar { position: relative; }
+  .list, .panel, .glass-btn, .login-card { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .list { background: rgba(12, 27, 54, 0.94); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35); }
+  .panel { background: rgba(12, 27, 54, 0.94); }
+  .card { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+  .card:hover { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
   .board-canvas { scroll-snap-type: x mandatory; padding: 6px 7vw 12px; gap: 10px; }
   .list-header h3 { font-size: 1.15rem; }
   .page { padding: 0 12px 24px; }

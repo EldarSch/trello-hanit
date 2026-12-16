@@ -88,7 +88,57 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
     return Object.keys(columns).find((l) => columns[l].includes(cid));
   };
 
-  const onDragStart = (e: DragStartEvent) => setActive(String(e.active.id));
+  // Our own sideways auto-scroll while dragging: the built-in one does not work in RTL
+  // (Hebrew) and fights with the phone's snap scrolling.
+  const clientX = (ev: Event | null) => {
+    if (!ev) return null;
+    if ('touches' in ev) {
+      const te = ev as TouchEvent;
+      const t0 = te.touches[0] || te.changedTouches[0];
+      return t0 ? t0.clientX : null;
+    }
+    return (ev as MouseEvent).clientX ?? null;
+  };
+
+  const pointerX = useRef<number | null>(null);
+  const scrollRaf = useRef(0);
+  const trackPointer = (ev: Event) => {
+    const x = clientX(ev);
+    if (x !== null) pointerX.current = x;
+  };
+  const startEdgeScroll = () => {
+    cancelAnimationFrame(scrollRaf.current);
+    window.addEventListener('touchmove', trackPointer, { passive: true, capture: true });
+    window.addEventListener('mousemove', trackPointer, { passive: true, capture: true });
+    const step = () => {
+      const el = canvasRef.current;
+      const x = pointerX.current;
+      if (el && x !== null) {
+        const r = el.getBoundingClientRect();
+        const edge = Math.min(90, r.width * 0.18);
+        let v = 0;
+        if (x < r.left + edge) v = -Math.ceil(((r.left + edge - x) / edge) * 12);
+        else if (x > r.right - edge) v = Math.ceil(((x - (r.right - edge)) / edge) * 12);
+        if (v) el.scrollLeft += Math.max(-12, Math.min(12, v));
+      }
+      scrollRaf.current = requestAnimationFrame(step);
+    };
+    scrollRaf.current = requestAnimationFrame(step);
+  };
+  const stopEdgeScroll = () => {
+    cancelAnimationFrame(scrollRaf.current);
+    window.removeEventListener('touchmove', trackPointer, { capture: true });
+    window.removeEventListener('mousemove', trackPointer, { capture: true });
+    pointerX.current = null;
+  };
+  useEffect(() => () => cancelAnimationFrame(scrollRaf.current), []);
+
+  const onDragStart = (e: DragStartEvent) => {
+    setActive(String(e.active.id));
+    pointerX.current = clientX(e.activatorEvent);
+    startEdgeScroll();
+    navigator.vibrate?.(15);
+  };
 
   const onDragOver = ({ active: a, over }: DragOverEvent) => {
     if (!over || String(a.id).startsWith('list:')) return;
@@ -106,6 +156,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
 
   const onDragEnd = ({ active: a, over }: DragEndEvent) => {
     const aid = String(a.id);
+    stopEdgeScroll();
     setActive(null);
     if (!over) return;
     const oid = String(over.id);
@@ -217,9 +268,13 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
         onDragStart={onDragStart}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}
-        onDragCancel={() => setActive(null)}
+        onDragCancel={() => {
+          stopEdgeScroll();
+          setActive(null);
+        }}
+        autoScroll={{ threshold: { x: 0, y: 0.15 }, acceleration: 8, canScroll: (el) => !el.classList.contains('board-canvas') }}
       >
-        <div className="board-canvas" ref={canvasRef}>
+        <div className={'board-canvas' + (active ? ' is-dragging' : '')} ref={canvasRef}>
           <SortableContext items={listOrder.map((id) => `list:${id}`)} strategy={horizontalListSortingStrategy}>
             {listOrder
               .map((id) => listById[id])
