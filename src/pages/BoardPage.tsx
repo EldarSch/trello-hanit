@@ -34,6 +34,7 @@ import Icon from '../components/Icon';
 import { useWs } from '../hooks';
 import { brand } from '../brand';
 import { onUndoOffer } from '../undo';
+import { logActivity } from '../activity';
 
 const strip = (id: string) => id.split(':')[1];
 
@@ -219,6 +220,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
     if (oid === ARCHIVE_ID && aid.startsWith('card:')) {
       const cid = strip(aid);
       updateCard(boardId, cid, { archived: true, archivedAt: Date.now() });
+      if (cardMap[cid]) logActivity('archived', { boardId, ...cardMap[cid] });
       navigator.vibrate?.(20);
       offerUndo(t.cardArchived, () => updateCard(boardId, cid, { archived: false }));
       return;
@@ -256,6 +258,8 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
     updateCard(boardId, cid, { listId, pos: posBetween(before, after) });
     const prev = { listId: card.listId, pos: card.pos };
     const toName = lists.find((l) => l.id === listId)?.title ?? '';
+    if (card.listId !== listId)
+      logActivity('moved', { boardId, ...card }, { fromList: lists.find((l) => l.id === card.listId)?.title, toList: toName });
     offerUndo(card.listId === listId ? t.cardMoved : `${t.cardMovedTo} "${toName}"`, () => updateCard(boardId, cid, prev));
   };
 
@@ -283,7 +287,9 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   const addCard = (listId: string, title: string) => {
     const col = columns[listId] || [];
     const last = cardMap[col[col.length - 1]]?.pos;
-    createCard(boardId, listId, title, posBetween(last, undefined), user!.uid);
+    Promise.resolve(createCard(boardId, listId, title, posBetween(last, undefined), user!.uid)).then((r) =>
+      logActivity('created', { boardId, id: (r as { id?: string } | undefined)?.id ?? '', title }, { toList: lists.find((l) => l.id === listId)?.title }),
+    );
   };
 
   const addList = (title: string) => {

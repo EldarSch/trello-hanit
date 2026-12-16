@@ -13,6 +13,7 @@ const swap: Record<string, string> = {
   [path.join(src, 'auth.tsx')]: path.join(src, 'demo/auth.tsx'),
   [path.join(src, 'firebase.ts')]: path.join(src, 'demo/firebase.ts'),
   [path.join(src, 'push.ts')]: path.join(src, 'demo/push.ts'),
+  [path.join(src, 'activity.ts')]: path.join(src, 'demo/activity.ts'),
 };
 
 const demoSwap = (): Plugin => ({

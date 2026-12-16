@@ -26,6 +26,13 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if isAdmin();
     }
+    // Activity feed: everyone in the team reads it; you can only add entries as yourself.
+    match /activity/{id} {
+      allow read: if allowed();
+      allow create: if allowed() && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.createdAt is number;
+      allow delete: if isAdmin();
+    }
     match /config/removed {
       allow read: if signedIn();
       allow write: if isAdmin();

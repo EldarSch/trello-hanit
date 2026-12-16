@@ -12,6 +12,7 @@ import Notifications from './pages/Notifications';
 import Settings from './pages/Settings';
 import Shell from './components/Shell';
 import ChooseName from './pages/ChooseName';
+import ActivityPage from './pages/ActivityPage';
 import { useRemoved } from './data';
 
 export default function App() {
@@ -48,6 +49,7 @@ function SignedIn() {
   if (page === 'board' && boardId) content = <BoardPage key={boardId} boardId={boardId} openCardId={cardId} />;
   else if (page === 'my') content = <MyTasks />;
   else if (page === 'team') content = <Team />;
+  else if (page === 'activity') content = <ActivityPage />;
   else if (page === 'notifications') content = <Notifications />;
   else if (page === 'settings') content = <Settings />;
   else if (page === 'boards' || (ws.boards && !main)) content = <Boards />;

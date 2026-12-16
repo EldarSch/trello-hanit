@@ -4,6 +4,7 @@ import { formatDate, useI18n } from '../i18n';
 import { ask } from '../dialogs';
 import Modal from './Modal';
 import Icon from './Icon';
+import { logActivity } from '../activity';
 
 /** The board's archive: cards moved there can go back to the board or be deleted forever. */
 export default function ArchiveModal({ boardId, lists, onClose }: { boardId: string; lists: List[]; onClose: () => void }) {
@@ -35,7 +36,10 @@ export default function ArchiveModal({ boardId, lists, onClose }: { boardId: str
                 <div className="archive-actions">
                   <button
                     className="btn small"
-                    onClick={() => updateCard(boardId, c.id, { archived: false })}
+                    onClick={() => {
+                      updateCard(boardId, c.id, { archived: false });
+                      logActivity('restored', { boardId, ...c });
+                    }}
                     disabled={!listName(c.listId)}
                   >
                     {t.restore}
@@ -44,7 +48,11 @@ export default function ArchiveModal({ boardId, lists, onClose }: { boardId: str
                     className="icon-btn danger"
                     aria-label={t.deleteForever}
                     title={t.deleteForever}
-                    onClick={() => ask(t.confirmDeleteForever) && deleteCard(boardId, c)}
+                    onClick={() => {
+                      if (!ask(t.confirmDeleteForever)) return;
+                      deleteCard(boardId, c);
+                      logActivity('deleted', { boardId, ...c });
+                    }}
                   >
                     <Icon name="trash" size={18} />
                   </button>

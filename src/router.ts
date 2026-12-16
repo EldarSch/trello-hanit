@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
  * "/b/<id>" = board, "/b/<id>/c/<cardId>" = open card.
  * Uses the URL hash normally; the demo build keeps the route in memory instead.
  */
-export type Page = 'home' | 'board' | 'boards' | 'my' | 'team' | 'notifications' | 'settings';
+export type Page = 'home' | 'board' | 'boards' | 'my' | 'team' | 'activity' | 'notifications' | 'settings';
 
 const MEMORY = import.meta.env.VITE_DEMO === 'true';
 let memoryPath = '/';

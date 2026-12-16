@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './auth';
 import { brand } from './brand';
 import { refreshPush, syncReminders } from './push';
+import { setActor } from './activity';
 import { ensureTeamConfig, useAllCards, useAllLists, useBoards, useNotifications, useTeamConfig, useUsers } from './data';
 import type { Board, BoardCard } from './types';
 
@@ -64,6 +65,7 @@ export function useWorkspace() {
   /** The name the person picked (falls back to their Google name) */
   const myName = me?.displayName || user?.displayName || user?.email || '';
   const uid = user?.uid;
+  if (uid) setActor(uid, myName);
   useEffect(() => {
     if (uid && team.missing) ensureTeamConfig(uid).catch(() => undefined);
   }, [uid, team.missing]);

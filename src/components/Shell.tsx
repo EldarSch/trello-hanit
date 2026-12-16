@@ -12,10 +12,11 @@ interface Props {
   children: ReactNode;
 }
 
-const NAV: { page: Page; path: string; icon: IconName; key: 'navHome' | 'navMy' | 'navTeam' | 'navNotifications' | 'navSettings' }[] = [
+const NAV: { page: Page; path: string; icon: IconName; key: 'navHome' | 'navMy' | 'navTeam' | 'navActivity' | 'navNotifications' | 'navSettings' }[] = [
   { page: 'home', path: '/', icon: 'grid', key: 'navHome' },
   { page: 'my', path: '/my', icon: 'user', key: 'navMy' },
   { page: 'team', path: '/team', icon: 'users', key: 'navTeam' },
+  { page: 'activity', path: '/activity', icon: 'pulse', key: 'navActivity' },
   { page: 'notifications', path: '/notifications', icon: 'bell', key: 'navNotifications' },
   { page: 'settings', path: '/settings', icon: 'gear', key: 'navSettings' },
 ];

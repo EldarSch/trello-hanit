@@ -219,6 +219,7 @@ export async function createCard(boardId: string, listId: string, title: string,
     createdAt: ts(Date.now()),
   };
   commit();
+  return { id };
 }
 
 export async function updateCard(_boardId: string, cardId: string, data: Partial<Omit<Card, 'id'>>) {

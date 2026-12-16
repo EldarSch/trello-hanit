@@ -8,6 +8,7 @@ import Icon from './Icon';
 import { useWs } from '../hooks';
 import { updateCard } from '../data';
 import { offerUndo } from '../undo';
+import { logActivity } from '../activity';
 
 export function dueState(card: Card): 'done' | 'overdue' | 'soon' | 'normal' {
   if (!card.dueDate) return 'normal';
@@ -164,6 +165,7 @@ export default function CardTile(props: Props) {
     if (phase !== 'idle') return;
     if (card.completed) {
       updateCard(board.id, card.id, { completed: false, completedAt: 0 });
+      logActivity('uncompleted', { boardId: board.id, ...card });
       return;
     }
     navigator.vibrate?.(12);
@@ -174,6 +176,7 @@ export default function CardTile(props: Props) {
       window.setTimeout(() => {
         const pos = bottomPos !== undefined && bottomPos > card.pos ? bottomPos : card.pos;
         updateCard(board.id, card.id, { completed: true, completedAt: Date.now(), pos });
+        logActivity('completed', { boardId: board.id, ...card });
         offerUndo(t.cardDone, () => updateCard(board.id, card.id, { completed: false, completedAt: 0, pos: prevPos }));
         setPhase('idle');
       }, 950),

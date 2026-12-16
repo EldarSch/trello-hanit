@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth';
 import { brand } from '../brand';
+import { logActivity } from '../activity';
 import {
   addComment,
   deleteCard,
@@ -44,6 +45,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
   const [who, setWho] = useState('');
   const comments = useComments(board.id, card.id);
   const save = (data: Partial<Card>) => updateCard(board.id, card.id, data);
+  const act = () => ({ boardId: board.id, id: card.id, title: card.title });
 
   const [title, setTitle] = useState(card.title);
   const [desc, setDesc] = useState(card.description);
@@ -68,6 +70,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
   const toggle = (field: 'labelIds' | 'memberIds', id: string) => {
     const on = !card[field]?.includes(id);
     toggleCardArray(board.id, card.id, field, id, on);
+    if (field === 'memberIds') logActivity(on ? 'assigned' : 'unassigned', act(), { targetName: users[id]?.displayName });
     if (field === 'memberIds' && on && id !== user?.uid && !users[id]?.placeholder) sendNotification(id, { ...notifyBase(), type: 'assigned' });
   };
 
@@ -189,7 +192,11 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
                 <input
                   type="datetime-local"
                   value={card.dueDate ? toLocalInput(card.dueDate) : ''}
-                  onChange={(e) => save({ dueDate: e.target.value ? new Date(e.target.value).getTime() : null })}
+                  onChange={(e) => {
+                    const due = e.target.value ? new Date(e.target.value).getTime() : null;
+                    save({ dueDate: due });
+                    logActivity('due', act(), { dueDate: due });
+                  }}
                 />
                 {card.dueDate && due !== 'normal' && (
                   <span className={`badge due-${due}`}>
@@ -387,6 +394,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
               e.preventDefault();
               if (!comment.trim() || !user) return;
               addComment(board.id, card.id, comment.trim(), { ...user, displayName: myName });
+              logActivity('commented', act(), { text: comment.trim().slice(0, 140) });
               (card.memberIds ?? [])
                 .filter((id) => id !== user.uid)
                 .forEach((id) => sendNotification(id, { ...notifyBase(), type: 'comment', text: comment.trim().slice(0, 140) }));
@@ -454,7 +462,10 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
           <hr />
           <button
             className={'btn' + (card.completed ? ' done-on' : '')}
-            onClick={() => save(card.completed ? { completed: false, completedAt: 0 } : { completed: true, completedAt: Date.now() })}
+            onClick={() => {
+              save(card.completed ? { completed: false, completedAt: 0 } : { completed: true, completedAt: Date.now() });
+              logActivity(card.completed ? 'uncompleted' : 'completed', act());
+            }}
           >
             {card.completed ? '↺ ' + t.markNotDone : '✓ ' + t.markDone}
           </button>
@@ -462,6 +473,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
             className="btn"
             onClick={() => {
               save({ archived: true, archivedAt: Date.now() });
+              logActivity('archived', act());
               onClose();
             }}
           >
@@ -473,6 +485,7 @@ export default function CardModal({ card, board, lists, users, onClose }: Props)
               if (!ask(t.confirmDeleteCard)) return;
               onClose();
               deleteCard(board.id, card);
+              logActivity('deleted', act());
             }}
           >
             🗑 {t.deleteCard}
