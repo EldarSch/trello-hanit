@@ -4,6 +4,7 @@ import { brand } from '../brand';
 import { createBoard, useBoards } from '../data';
 import { useI18n } from '../i18n';
 import { go } from '../router';
+import ImportTrello from '../components/ImportTrello';
 
 export default function Boards() {
   const { user } = useAuth();
@@ -12,6 +13,7 @@ export default function Boards() {
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
   const [color, setColor] = useState(brand.boardColors[0]);
+  const [importing, setImporting] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,7 +35,13 @@ export default function Boards() {
 
   return (
     <main className="boards-page">
-      <h2>{t.myBoards}</h2>
+      <div className="row">
+        <h2 className="grow">{t.myBoards}</h2>
+        <button className="btn" onClick={() => setImporting(true)}>
+          ⇪ {t.importTrello}
+        </button>
+      </div>
+      {importing && <ImportTrello onClose={() => setImporting(false)} />}
       {boards === null ? (
         <p className="muted">{t.loading}</p>
       ) : (

@@ -12,6 +12,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
@@ -20,6 +21,7 @@ import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from 'firebas
 import { db, storage } from './firebase';
 import type { AppUser, Attachment, Board, Card, Comment, Label, List } from './types';
 import { brand } from './brand';
+import type { ImportedBoard } from './trelloImport';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -275,4 +277,94 @@ export function uploadAttachment(
 export async function removeAttachment(boardId: string, card: Card, att: Attachment) {
   await deleteObject(ref(storage, att.path)).catch(() => undefined);
   await updateCard(boardId, card.id, { attachments: card.attachments.filter((a) => a.id !== att.id) });
+}
+
+/* ---------------- Trello import ---------------- */
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+/** Match Trello members to people who already signed in to this app (by name or email). */
+export function matchTrelloMembers(board: ImportedBoard, users: Record<string, AppUser>) {
+  const map: Record<string, string> = {};
+  for (const m of board.members) {
+    const u = Object.values(users).find(
+      (u) =>
+        norm(u.displayName) === norm(m.fullName) ||
+        norm(u.email.split('@')[0]) === norm(m.username) ||
+        norm(u.displayName) === norm(m.username),
+    );
+    if (u) map[m.id] = u.uid;
+  }
+  return map;
+}
+
+export async function importTrelloBoard(board: ImportedBoard, ownerId: string, users: Record<string, AppUser>) {
+  const memberMap = matchTrelloMembers(board, users);
+  const memberName = Object.fromEntries(board.members.map((m) => [m.id, m.fullName]));
+  const boardRef = doc(collection(db, 'boards'));
+  // Rules require a new board to start with only its owner as member.
+  await writeBatch(db)
+    .set(boardRef, {
+      title: board.title,
+      color: board.color,
+      ownerId,
+      memberIds: [ownerId],
+      labels: board.labels,
+      createdAt: serverTimestamp(),
+    })
+    .commit();
+  const extraMembers = [...new Set(Object.values(memberMap))].filter((id) => id !== ownerId);
+
+  const ops: ((b: ReturnType<typeof writeBatch>) => void)[] = [];
+  if (extraMembers.length) ops.push((b) => b.update(boardRef, { memberIds: arrayUnion(...extraMembers) }));
+  const listIdMap: Record<string, string> = {};
+  for (const l of board.lists) {
+    const r = doc(collection(db, 'boards', boardRef.id, 'lists'));
+    listIdMap[l.id] = r.id;
+    ops.push((b) => b.set(r, { title: l.title, pos: l.pos, archived: false }));
+  }
+  const commentsByCard: Record<string, ImportedBoard['comments']> = {};
+  board.comments.forEach((c) => (commentsByCard[c.cardTrelloId] ??= []).push(c));
+  for (const c of board.cards) {
+    const r = doc(collection(db, 'boards', boardRef.id, 'cards'));
+    const unmatched = c.trelloMemberIds.filter((id) => !memberMap[id]).map((id) => memberName[id]).filter(Boolean);
+    const comments = commentsByCard[c.trelloId] ?? [];
+    ops.push((b) =>
+      b.set(r, {
+        listId: listIdMap[c.listId],
+        title: c.title,
+        description: c.description + (unmatched.length ? `${c.description ? '\n\n' : ''}אחראים בטרלו: ${unmatched.join(', ')}` : ''),
+        pos: c.pos,
+        labelIds: c.labelIds,
+        memberIds: [...new Set(c.trelloMemberIds.map((id) => memberMap[id]).filter(Boolean))],
+        dueDate: c.dueDate,
+        dueComplete: c.dueComplete,
+        checklists: c.checklists,
+        attachments: [],
+        commentCount: comments.length,
+        coverColor: c.coverColor,
+        archived: false,
+        createdBy: ownerId,
+        createdAt: serverTimestamp(),
+      }),
+    );
+    for (const cm of comments) {
+      const cr = doc(collection(db, 'boards', boardRef.id, 'cards', r.id, 'comments'));
+      ops.push((b) =>
+        b.set(cr, {
+          text: cm.text,
+          authorId: 'trello',
+          authorName: cm.authorName,
+          authorPhoto: null,
+          createdAt: Timestamp.fromMillis(cm.createdAt),
+        }),
+      );
+    }
+  }
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = writeBatch(db);
+    ops.slice(i, i + 400).forEach((op) => op(b));
+    await b.commit();
+  }
+  return boardRef.id;
 }

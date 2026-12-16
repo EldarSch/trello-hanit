@@ -2,7 +2,10 @@
 import { useEffect, useState } from 'react';
 import type { AppUser, Attachment, Board, Card, Comment, List } from '../types';
 import { brand } from '../brand';
-import { commit, db, revive, subscribe, ts } from './store';
+import type { ImportedBoard } from '../trelloImport';
+import type { DB } from './store';
+import { ME } from './seed';
+import { commit, db, init, revive, setImporter, subscribe, ts } from './store';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -206,3 +209,57 @@ export async function removeAttachment(_boardId: string, card: Card, att: Attach
   db.cards[card.id].attachments = db.cards[card.id].attachments.filter((a) => a.id !== att.id);
   commit();
 }
+
+/* ---------------- Trello import (demo: Trello members become sample users) ---------------- */
+
+export function importIntoDb(target: DB, board: ImportedBoard, ownerId: string) {
+  const memberMap: Record<string, string> = {};
+  for (const m of board.members) {
+    // The demo's signed-in user stands in for Eldar.
+    const isMe = /^eldar/i.test(m.fullName) || /^eldar/i.test(m.username);
+    const id = isMe ? ME : 't-' + m.id;
+    memberMap[m.id] = id;
+    if (!isMe) target.users[id] = { uid: id, displayName: m.fullName, email: `${m.username}@trello`, photoURL: null };
+  }
+  const id = uid();
+  target.boards[id] = {
+    id, title: board.title, color: board.color, ownerId,
+    memberIds: [ownerId, ...Object.values(memberMap).filter((x) => x !== ownerId)],
+    labels: board.labels, createdAt: { ms: Date.now() } as never,
+  };
+  const listIdMap: Record<string, string> = {};
+  for (const l of board.lists) {
+    const lid = uid();
+    listIdMap[l.id] = lid;
+    target.lists[lid] = { id: lid, boardId: id, title: l.title, pos: l.pos, archived: false };
+  }
+  for (const c of board.cards) {
+    const cid = uid();
+    const comments = board.comments.filter((cm) => cm.cardTrelloId === c.trelloId);
+    target.cards[cid] = {
+      id: cid, boardId: id, listId: listIdMap[c.listId], title: c.title, description: c.description, pos: c.pos,
+      labelIds: c.labelIds, memberIds: c.trelloMemberIds.map((m) => memberMap[m]).filter(Boolean),
+      dueDate: c.dueDate, dueComplete: c.dueComplete, checklists: c.checklists, attachments: [],
+      commentCount: comments.length, coverColor: c.coverColor, archived: false, createdBy: ownerId,
+      createdAt: { ms: Date.now() } as never,
+    };
+    for (const cm of comments) {
+      const mid = uid();
+      const author = board.members.find((m) => m.fullName === cm.authorName);
+      target.comments[mid] = {
+        id: mid, cardId: cid, text: cm.text, authorId: author ? memberMap[author.id] : 'trello',
+        authorName: cm.authorName, authorPhoto: null, createdAt: { ms: cm.createdAt } as never,
+      };
+    }
+  }
+  return id;
+}
+
+export async function importTrelloBoard(board: ImportedBoard, ownerId: string, _users: Record<string, AppUser>) {
+  const id = importIntoDb(db, board, ownerId);
+  commit();
+  return id;
+}
+
+setImporter((d, b, owner) => void importIntoDb(d, b, owner));
+init();

@@ -152,7 +152,7 @@ textarea { resize: vertical; width: 100%; }
 
 .card {
   background: var(--surface); border-radius: 8px; padding: 8px 10px; box-shadow: 0 1px 1px rgba(9, 30, 66, 0.25);
-  cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden;
+  cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden; flex: none;
 }
 .card:hover { box-shadow: 0 2px 6px rgba(9, 30, 66, 0.3); }
 .card.dragging { opacity: 0.35; }
@@ -223,6 +223,9 @@ button.picker-row:hover { background: color-mix(in srgb, var(--text) 6%, transpa
 .member-list { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; margin-top: 6px; }
 .label-editor { display: flex; flex-direction: column; gap: 6px; }
 .label-editor select { width: 56px; }
+
+.import-steps { padding-inline-start: 20px; line-height: 1.6; }
+.import-summary { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; background: var(--surface); padding: 12px; border-radius: var(--radius); }
 
 /* ===== phones ===== */
 @media (max-width: 640px) {

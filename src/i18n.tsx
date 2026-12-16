@@ -68,6 +68,14 @@ const he = {
   moveTo: 'העברה לרשימה',
   editTitle: 'עריכת כותרת',
   notFound: 'הלוח לא נמצא, או שאין לך גישה אליו.',
+  importTrello: 'ייבוא לוח מטרלו',
+  importStep1: 'בטרלו, פתחו את הלוח ולחצו על ⋯ (תפריט הלוח) למעלה.',
+  importStep2: 'בחרו "הדפסה, ייצוא ושיתוף" ואז "ייצוא כ־JSON". יישמר קובץ.',
+  importStep3: 'בחרו כאן את הקובץ. הרשימות, הכרטיסים, התגיות, הצ׳קליסטים והתגובות יועתקו ללוח חדש.',
+  importBadFile: 'זה לא נראה כמו קובץ ייצוא של טרלו (JSON).',
+  importLists: 'רשימות',
+  importCards: 'כרטיסים',
+  importNow: 'ייבוא',
 };
 
 const en: typeof he = {
@@ -136,6 +144,14 @@ const en: typeof he = {
   moveTo: 'Move to list',
   editTitle: 'Edit title',
   notFound: "Board not found, or you don't have access.",
+  importTrello: 'Import a board from Trello',
+  importStep1: 'In Trello, open the board and click ⋯ (board menu) at the top.',
+  importStep2: 'Choose "Print, export and share", then "Export as JSON". A file is saved.',
+  importStep3: 'Pick that file here. Lists, cards, labels, checklists and comments are copied into a new board.',
+  importBadFile: "This doesn't look like a Trello export (JSON) file.",
+  importLists: 'lists',
+  importCards: 'cards',
+  importNow: 'Import',
 };
 
 export type Strings = typeof he;

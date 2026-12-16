@@ -3,7 +3,27 @@
  * Saves to localStorage (when allowed) so the demo survives a reload in the same browser.
  */
 import type { AppUser, Board, Card, Comment, List } from '../types';
-import { seed } from './seed';
+import { seed as baseSeed } from './seed';
+import { isTrelloExport, parseTrello } from '../trelloImport';
+
+// Optional real board for a private demo: src/demo/import.local.json (a Trello export; git-ignored).
+const local = Object.values(import.meta.glob('./*.local.json', { eager: true, import: 'default' }))[0];
+
+function seed(): DB {
+  const d = baseSeed();
+  if (isTrelloExport(local)) {
+    // Show the imported board plus one personal sample board.
+    for (const k of ['b1', 'b2']) delete d.boards[k];
+    for (const t of ['lists', 'cards'] as const)
+      for (const [id, v] of Object.entries(d[t])) if (!d.boards[v.boardId]) delete d[t][id];
+    d.comments = {};
+    for (const id of Object.keys(d.users)) if (id !== 'me') delete d.users[id];
+    importInto(d, parseTrello(local), 'me');
+  }
+  return d;
+}
+let importInto: (d: DB, b: ReturnType<typeof parseTrello>, owner: string) => void = () => {};
+export const setImporter = (fn: typeof importInto) => (importInto = fn);
 
 export interface DB {
   users: Record<string, AppUser>;
@@ -13,7 +33,7 @@ export interface DB {
   comments: Record<string, Comment & { cardId: string }>;
 }
 
-const KEY = 'hanit-demo-v1';
+const KEY = local ? 'hanit-demo-trello-v1' : 'hanit-demo-v1';
 
 function load(): DB {
   try {
@@ -25,7 +45,14 @@ function load(): DB {
   return seed();
 }
 
-export const db: DB = load();
+export const db: DB = { users: {}, boards: {}, lists: {}, cards: {}, comments: {} };
+let loaded = false;
+/** Called once the importer is wired up (avoids a circular import with data.ts). */
+export function init() {
+  if (loaded) return;
+  loaded = true;
+  Object.assign(db, load());
+}
 const listeners = new Set<() => void>();
 
 export function commit() {

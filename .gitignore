@@ -6,3 +6,4 @@ dist
 *.log
 .firebaserc
 dist-demo
+src/demo/*.local.json
