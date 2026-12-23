@@ -267,6 +267,7 @@ const he = {
   loginShipOpening: "מסך הכניסה עם הספינה (חדש)",
   reminderLate: "תזכורת: עבר תאריך היעד של",
   reminderSoon: "תזכורת: מתקרב תאריך היעד של",
+  regularEntry: "▶ הדמיית כניסה רגילה (משתמש מחובר)",
 };
 
 const en: typeof he = {
@@ -534,6 +535,7 @@ const en: typeof he = {
   loginShipOpening: "Sign-in with the ship (new)",
   reminderLate: "Reminder: past due:",
   reminderSoon: "Reminder: due soon:",
+  regularEntry: "▶ Regular entry (already signed in)",
 };
 
 export type Strings = typeof he;

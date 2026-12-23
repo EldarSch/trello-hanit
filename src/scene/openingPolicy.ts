@@ -51,3 +51,14 @@ export function maybePlayLoginOpening() {
   playSignInOpening();
   return true;
 }
+
+/** Preview only: act like a signed-in person opening the app for the first time today. */
+export function demoRegularEntry() {
+  try {
+    localStorage.removeItem(KEY);
+    localStorage.removeItem('hanit-welcome-day');
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new Event('hanit-demo-entry'));
+}

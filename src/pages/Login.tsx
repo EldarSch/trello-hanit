@@ -3,8 +3,9 @@ import { useAuth } from '../auth';
 import { brand } from '../brand';
 import { useI18n } from '../i18n';
 import { startLoginWatch } from '../scene/opening';
-import { maybePlayLoginOpening, playSignInOpening } from '../scene/openingPolicy';
+import { demoRegularEntry, maybePlayLoginOpening, playSignInOpening } from '../scene/openingPolicy';
 import { syncCrest } from '../scene/crest';
+import { go } from '../router';
 
 const DEMO = import.meta.env.VITE_DEMO === 'true';
 
@@ -62,6 +63,11 @@ export default function Login() {
           {DEMO && (
             <button type="button" className="link-btn replay-btn" onClick={() => playSignInOpening()}>
               {t.replayOpening}
+            </button>
+          )}
+          {DEMO && (
+            <button type="button" className="link-btn replay-btn" onClick={() => (go('/'), demoRegularEntry())}>
+              {t.regularEntry}
             </button>
           )}
         </div>

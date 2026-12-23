@@ -16,6 +16,7 @@ import BoardSettings from '../components/BoardSettings';
 import PageFrame, { Group, Num, Option } from '../components/PageFrame';
 import { showMyTasks } from './MyTasks';
 import { playBoardOpening } from '../scene/opening';
+import { demoRegularEntry } from '../scene/openingPolicy';
 
 const DEMO = import.meta.env.VITE_DEMO === 'true';
 
@@ -118,6 +119,14 @@ export default function Settings({ tab }: { tab: 'profile' | 'settings' }) {
           {pushConfigured && <PushSettings />}
           {DEMO && (
             <Group title={t.openingsTitle}>
+              <Option
+                icon="replay"
+                text={t.regularEntry}
+                onClick={() => {
+                  go('/');
+                  demoRegularEntry();
+                }}
+              />
               <Option
                 icon="replay"
                 text={t.boardOpening}
