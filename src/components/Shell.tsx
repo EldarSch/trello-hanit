@@ -37,38 +37,8 @@ export default function Shell({ page, badge, children }: Props) {
   const [search, setSearch] = useState(false);
   const nav = NAV.filter((n) => n.page !== 'activity' || isAdmin);
 
-  // Scrolling a list (or a page) down folds the board's banner away, so more tasks fit.
+  // The banner stays put when lists scroll (Eldar: it is small enough now).
   const mainRef = useRef<HTMLElement>(null);
-  const [compact, setCompact] = useState(false);
-  const compactRef = useRef(false);
-  compactRef.current = compact;
-  useEffect(() => {
-    const el = mainRef.current;
-    if (!el) return;
-    const last = new WeakMap<EventTarget, number>();
-    let lockUntil = 0;
-    const set = (v: boolean) => {
-      if (v === compactRef.current) return;
-      compactRef.current = v;
-      lockUntil = performance.now() + 450; // let the layout settle, no flicker
-      setCompact(v);
-    };
-    const onScroll = (e: Event) => {
-      const tg = e.target as HTMLElement;
-      if (!tg || typeof tg.scrollTop !== 'number' || !tg.classList?.contains('deck')) return;
-      const prev = last.get(tg) ?? 0;
-      const top = tg.scrollTop;
-      if (top === prev) return; // horizontal scrolling: ignore
-      last.set(tg, top);
-      if (performance.now() < lockUntil) return;
-      // only fold the banner for lists that are clearly longer than the screen
-      if (top > 40 && top > prev && tg.scrollHeight - tg.clientHeight > 160) set(true);
-      else if (top < 4) set(false);
-    };
-    el.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    return () => el.removeEventListener('scroll', onScroll, { capture: true });
-  }, []);
-  useEffect(() => setCompact(false), [page]);
 
   // "/" opens the card search on computers (like the design's shortcut)
   useEffect(() => {
@@ -97,7 +67,7 @@ export default function Shell({ page, badge, children }: Props) {
   });
 
   return (
-    <div className={'app' + (compact ? ' compact' : '')} style={{ ['--tabs' as string]: nav.length }}>
+    <div className="app" style={{ ['--tabs' as string]: nav.length }}>
       <header>
         <div className="brand">
           <button className="crest" type="button" onClick={() => go('/')} aria-label={t.backToMain} title={t.backToMain}>

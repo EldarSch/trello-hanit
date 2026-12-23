@@ -52,8 +52,6 @@ nav button { min-width: 0; }
 .hero { transition: height 0.25s ease, padding 0.25s ease, border-width 0.25s ease; }
 .hero .popover { top: auto; inset-inline-start: var(--gap); bottom: auto; margin-top: 4px; position: absolute; top: 72%; }
 .hero .board-shortcuts { margin-top: 2px; }
-.app.compact .hero { height: 0; border-bottom-width: 0; overflow: hidden; }
-.app.compact .hero > * { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .hero { transition: none; } }
 
 /* toolbar under the banner */
