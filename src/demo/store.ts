@@ -36,7 +36,7 @@ export interface DB {
   config?: TeamConfig;
 }
 
-const KEY = local ? 'hanit-demo-trello-v3' : 'hanit-demo-v3';
+const KEY = local ? 'hanit-demo-trello-v19' : 'hanit-demo-v19';
 
 function load(): DB {
   try {
