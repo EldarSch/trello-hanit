@@ -2,7 +2,12 @@
  * When the opening animation plays. Eldar's choice: once a day, on the first entry of the day
  * (the design replayed it every hour). Change ONCE_PER here to adjust.
  */
-import { playBoardOpening, playLoginOpening, reducedMotion } from './opening';
+import { playBoardOpening, playLoginOpening, playLoginShipOpening, reducedMotion } from './opening';
+
+/** Which opening the sign-in screen shows: 'ship' (storm, then the ship; Eldar's mockup ask) or 'emblem' (the design's original). */
+export const LOGIN_OPENING: 'ship' | 'emblem' = 'ship';
+export const playSignInOpening = (kind: 'ship' | 'emblem' = LOGIN_OPENING) =>
+  kind === 'ship' ? playLoginShipOpening() : playLoginOpening();
 
 /** How often the opening may play, in hours (24 = once a day). */
 export const ONCE_PER_HOURS = 24;
@@ -43,6 +48,6 @@ export function maybePlayBoardOpening() {
 export function maybePlayLoginOpening() {
   if (!due()) return false;
   mark();
-  playLoginOpening();
+  playSignInOpening();
   return true;
 }

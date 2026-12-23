@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth';
 import { brand } from '../brand';
 import { useI18n } from '../i18n';
-import { playLoginOpening, startLoginWatch } from '../scene/opening';
-import { maybePlayLoginOpening } from '../scene/openingPolicy';
+import { startLoginWatch } from '../scene/opening';
+import { maybePlayLoginOpening, playSignInOpening } from '../scene/openingPolicy';
 import { syncCrest } from '../scene/crest';
 
 const DEMO = import.meta.env.VITE_DEMO === 'true';
@@ -16,14 +16,14 @@ export default function Login() {
   const watch = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const stop = startLoginWatch(watch.current!);
-    let replay = false;
+    let replay: string | null = null;
     try {
-      replay = sessionStorage.getItem('hanit-replay-login') === '1';
+      replay = sessionStorage.getItem('hanit-replay-login');
       sessionStorage.removeItem('hanit-replay-login');
     } catch {
       /* ignore */
     }
-    if (replay) setTimeout(playLoginOpening, 150);
+    if (replay) setTimeout(() => playSignInOpening(replay as 'ship' | 'emblem'), 300);
     else maybePlayLoginOpening();
     syncCrest();
     return () => {
@@ -60,7 +60,7 @@ export default function Login() {
           <p id="storage-note">{t.signInNote}</p>
           {err && <p className="login-error">{err}</p>}
           {DEMO && (
-            <button type="button" className="link-btn replay-btn" onClick={() => playLoginOpening()}>
+            <button type="button" className="link-btn replay-btn" onClick={() => playSignInOpening()}>
               {t.replayOpening}
             </button>
           )}

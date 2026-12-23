@@ -126,18 +126,21 @@ export default function Settings({ tab }: { tab: 'profile' | 'settings' }) {
                   setTimeout(playBoardOpening, 400);
                 }}
               />
-              <Option
-                icon="replay"
-                text={t.loginOpening}
-                onClick={() => {
-                  try {
-                    sessionStorage.setItem('hanit-replay-login', '1');
-                  } catch {
-                    /* ignore */
-                  }
-                  logout();
-                }}
-              />
+              {(['ship', 'emblem'] as const).map((kind) => (
+                <Option
+                  key={kind}
+                  icon="replay"
+                  text={kind === 'ship' ? t.loginShipOpening : t.loginOpening}
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('hanit-replay-login', kind);
+                    } catch {
+                      /* ignore */
+                    }
+                    logout();
+                  }}
+                />
+              ))}
             </Group>
           )}
           <Group title={t.settingsData}>

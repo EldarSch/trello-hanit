@@ -271,3 +271,4 @@ dialog.sheet .content p { margin: 0; }
 /* the profile's ".identity" box must not paint behind the sign-in titles */
 .login-screen .identity { background: none; padding: 0; }
 .login-screen .replay-btn { margin-top: 10px; color: #9fe9f0; font-size: 14px; }
+.ship-intro .login-screen .identity > :not(.login-crest), .ship-intro .login-screen .action { opacity: var(--ship-titles, 0); }

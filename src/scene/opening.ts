@@ -457,6 +457,68 @@ function build(){
     tick(performance.now());
   }
 
+  /** Mockup for Eldar: the storm-and-ship opening on the sign-in screen (instead of the emblem rising).
+   *  The ship ends exactly where the calm sea behind the sign-in screen shows it, then the titles appear. */
+  function playLoginShip(){
+    const home=document.querySelector('#watch');
+    if(!home||document.hidden||playing)return;
+    playing=true;
+    const en=document.documentElement.lang==='en',body=document.body;
+    const overlay=document.createElement('dialog'), canvas=document.createElement('canvas');
+    const g=canvas.getContext('2d');
+    if(!g||!overlay.showModal){playing=false;return}
+    overlay.id='opening';overlay.setAttribute('aria-label',en?'Hanit opening':'פתיח חנית');
+    canvas.setAttribute('aria-hidden','true');
+    overlay.append(canvas);body.append(overlay);
+    overlay.style.background='#021226';overlay.showModal();
+    body.classList.add('ship-intro');
+    document.dispatchEvent(new Event('hanit-intro'));
+    const wideQ=matchMedia('(min-aspect-ratio:4/5) and (min-width:560px), (orientation:landscape) and (max-height:510px)');
+    let raf,limit,done=false,start,scene,w,h,view;
+    function finish(){
+      if(done)return;
+      done=true;playing=false;clearTimeout(limit);cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange',finish);
+      window.removeEventListener('resize',resize);
+      overlay.close();overlay.remove();canvas.width=canvas.height=1;
+      body.classList.remove('ship-intro');body.style.removeProperty('--ship-titles');
+      document.dispatchEvent(new Event('hanit-intro'));
+    }
+    function resize(){
+      w=overlay.clientWidth;h=overlay.clientHeight;
+      const scale=min(devicePixelRatio,2.6,Math.sqrt(2100000/(w*h)));
+      canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+      g.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+      g.imageSmoothingQuality='medium';
+      const r=home.getBoundingClientRect(),cw=r.width||w,ch=r.height||h,x0=r.left||0,y0=r.top||0;
+      view=wideQ.matches?{size:min(cw*.70,ch*1.14),x:x0+.397*cw,y:y0+.676*ch}:{size:min(cw*.88,ch*.615),x:x0+.5*cw,y:y0+.604*ch};
+    }
+    function tick(now){
+      if(done)return;
+      if(start===undefined)start=now;
+      const t=(now-start)*.001;
+      if(t>=2.3){finish();return}
+      if(t===0)overlay.style.background='transparent';
+      const st=min(t,1.62)+(t>1.62?.095*sin(.92*(t-1.62)):0);
+      scene.clock=st;scene.phase=()=>st*PI/6;
+      frame(g,scene,st,w,h,null,{...view,clock:st,flash:smooth(.31,.39,t)*exp(-max(0,t-.39)*5.7)});
+      overlay.style.opacity=String(1-smooth(1.6,2.25,t));
+      body.style.setProperty('--ship-titles',String(smooth(1.75,2.3,t)));
+      raf=requestAnimationFrame(tick);
+    }
+    overlay.oncancel=e=>{e.preventDefault();finish()};
+    overlay.onkeydown=e=>e.stopPropagation();
+    document.addEventListener('visibilitychange',finish);
+    limit=setTimeout(finish,1400);
+    if(!art)art=prepare();
+    art.then(result=>{
+      if(done)return;
+      scene=result;clearTimeout(limit);limit=setTimeout(finish,3300);
+      window.addEventListener('resize',resize);resize();
+      raf=requestAnimationFrame(tick);
+    }).catch(()=>{art=null;finish()});
+  }
+
   let watchArt;
   function startWatch(canvas){
     const g=canvas.getContext('2d');
@@ -504,7 +566,7 @@ function build(){
     return ()=>{alive=false;cancelAnimationFrame(raf);ro?.disconnect();document.removeEventListener('visibilitychange',run);still.removeEventListener('change',run);wide.removeEventListener('change',fit)};
   }
 
-  return { playBoard, playLogin, startWatch };
+  return { playBoard, playLogin, playLoginShip, startWatch };
 }
 
 let api;
@@ -513,6 +575,8 @@ const get = () => (api ??= build());
 export const playBoardOpening = () => get().playBoard();
 /** The emblem rising on the sign-in screen. */
 export const playLoginOpening = () => get().playLogin();
+/** Mockup: the ship opening on the sign-in screen. */
+export const playLoginShipOpening = () => get().playLoginShip();
 /** Calm sea behind the sign-in screen; returns a stop function. */
 export const startLoginWatch = (canvas: HTMLCanvasElement) => get().startWatch(canvas);
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

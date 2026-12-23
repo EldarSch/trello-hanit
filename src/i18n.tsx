@@ -263,7 +263,8 @@ const he = {
   replayOpening: "▶ הפעלה חוזרת של הפתיח",
   openingsTitle: "אנימציות פתיחה (תצוגה מקדימה)",
   boardOpening: "פתיח הלוח: סערה והספינה מפליגה",
-  loginOpening: "פתיח הכניסה: הסמל עולה (מתנתק ומציג)",
+  loginOpening: "מסך הכניסה עם הסמל עולה (הקודם)",
+  loginShipOpening: "מסך הכניסה עם הספינה (חדש)",
 };
 
 const en: typeof he = {
@@ -527,7 +528,8 @@ const en: typeof he = {
   replayOpening: "▶ Replay the opening",
   openingsTitle: "Opening animations (preview)",
   boardOpening: "Board opening: storm and the ship sailing in",
-  loginOpening: "Sign-in opening: the emblem rises (signs out)",
+  loginOpening: "Sign-in with the emblem rising (previous)",
+  loginShipOpening: "Sign-in with the ship (new)",
 };
 
 export type Strings = typeof he;
