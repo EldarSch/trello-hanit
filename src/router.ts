@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Tiny router: "/" = main board, "/boards", "/my", "/team", "/notifications", "/settings",
+ * Tiny router: "/" = main board, "/boards", "/my", "/team", "/notifications", "/settings", "/profile", "/overview", "/archive",
  * "/b/<id>" = board, "/b/<id>/c/<cardId>" = open card.
  * Uses the URL hash normally; the demo build keeps the route in memory instead.
  */
-export type Page = 'home' | 'board' | 'boards' | 'my' | 'team' | 'activity' | 'notifications' | 'settings';
+export type Page = 'home' | 'board' | 'boards' | 'my' | 'team' | 'activity' | 'notifications' | 'settings' | 'profile' | 'overview' | 'archive';
 
 const MEMORY = import.meta.env.VITE_DEMO === 'true';
 let memoryPath = '/';

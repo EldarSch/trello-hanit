@@ -13,6 +13,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -27,6 +28,7 @@ import { DEFAULT_DEPARTMENTS, emptyTeam, resolveUsers } from './team';
 import { brand } from './brand';
 import { pushToTeammate } from './push';
 import type { ImportedBoard } from './trelloImport';
+import { advance, copyFor, today } from './repeat';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -304,6 +306,27 @@ export const createCard = (boardId: string, listId: string, title: string, pos: 
 
 export const updateCard = (boardId: string, cardId: string, data: Partial<Omit<Card, 'id'>>) =>
   updateDoc(doc(db, 'boards', boardId, 'cards', cardId), data);
+
+/** Make the next copy of a recurring card (once, even if several phones try at the same time). */
+export async function rollRepeat(boardId: string, cardId: string) {
+  const ref_ = doc(db, 'boards', boardId, 'cards', cardId);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref_);
+    if (!snap.exists()) return;
+    const cur = { id: cardId, ...snap.data() } as Card;
+    const rule = cur.repeat;
+    const now = today();
+    if (!rule?.next || cur.archived || rule.next > now) return;
+    // if the app was closed for a while, make only the latest copy (no pile of old ones)
+    let day = rule.next;
+    while (advance(day, rule) <= now) day = advance(day, rule);
+    const copy = copyFor(cur, day, rule);
+    const cref = doc(db, 'boards', boardId, 'cards', copy.id);
+    const exists = (await tx.get(cref)).exists();
+    if (!exists) tx.set(cref, { ...copy.data, createdAt: serverTimestamp() });
+    tx.update(ref_, { repeat: null });
+  });
+}
 
 /** Add/remove an id in one of the card's array fields without overwriting concurrent edits. */
 export const toggleCardArray = (boardId: string, cardId: string, field: 'labelIds' | 'memberIds', id: string, on: boolean) =>

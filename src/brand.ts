@@ -3,13 +3,17 @@
  * values here, the colors in styles.css (the :root block at the top),
  * and replace public/logo.svg + public/icon-*.png.
  */
-import logo from './assets/shield.webp';
-import sea from './assets/sea.webp';
+import logo from './assets/v19/hanit-emblem.webp';
+import sea from './assets/v19/sea.webp';
 
 export const brand = {
   appName: { he: 'חנית', en: 'Hanit' },
   /** Big header title and slogan */
   title: { he: 'חנית', en: 'HANIT' },
+  /** Small line above the board name and on the sign-in screen */
+  squadron: { he: 'שייטת 3', en: 'Flotilla 3' },
+  /** Name on the sign-in screen and the board banner */
+  ship: { he: 'אח״י חנית', en: 'INS Hanit' },
   tagline: { he: 'כל המשימות של הצוות במקום אחד', en: "All of the team's work in one place" },
   logo,
   /** Bottom background picture (ship at sunset) */

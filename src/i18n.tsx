@@ -179,6 +179,37 @@ const he = {
   departmentName: 'שם המחלקה',
   notSignedInYet: 'עוד לא נכנס/ה לאפליקציה',
   thisIsMe: 'זה אני',
+  tabHome: "לוח",
+  tabMy: "שלי",
+  tabTeam: "צוות",
+  backToMain: "חזרה ללוח הראשי",
+  emblemAlt: "סמל אח״י חנית",
+  myProfile: "הפרופיל שלי",
+  searchCards: "חיפוש כרטיסים",
+  searchPlaceholder: "שם כרטיס, תגית או חבר צוות",
+  noResults: "אין תוצאות",
+  close: "סגירה",
+  prevList: "הרשימה הקודמת",
+  nextList: "הרשימה הבאה",
+  filterCards: "סינון כרטיסים בלוח",
+  newCard: "כרטיס חדש",
+  whatToDo: "מה צריך לעשות?",
+  list: "רשימה",
+  isMainBoard: "זה הלוח הראשי",
+  overview: "תמונת מצב",
+  listMenu: "תפריט רשימה",
+  renameList: "שינוי שם הרשימה",
+  repeatNames: { daily: "כל יום", weekly: "כל שבוע", monthly: "כל חודש" },
+  repeat: "חזרה",
+  noRepeat: "ללא חזרה",
+  nextRepeat: "הכרטיס הבא ייווצר ב־{date}, עם אותם אחראים וצ׳קליסט מאופס. החזרה נעצרת בהעברה לארכיון.",
+  cardDetails: "פרטי כרטיס",
+  cardName: "שם הכרטיס",
+  noLabelsYet: "אין תגיות בלוח. אפשר להוסיף בהגדרות הלוח.",
+  confirmDeleteChecklist: "למחוק את הצ׳קליסט?",
+  deleteChecklist: "מחיקת צ׳קליסט",
+  moveToArchive: "העברה לארכיון",
+  saveAndClose: "שמירה וסגירה",
 };
 
 const en: typeof he = {
@@ -358,6 +389,37 @@ const en: typeof he = {
   departmentName: 'Department name',
   notSignedInYet: "Hasn't signed in yet",
   thisIsMe: "That's me",
+  tabHome: "Board",
+  tabMy: "Mine",
+  tabTeam: "Team",
+  backToMain: "Back to the main board",
+  emblemAlt: "INS Hanit emblem",
+  myProfile: "My profile",
+  searchCards: "Search cards",
+  searchPlaceholder: "Card name, label or teammate",
+  noResults: "No results",
+  close: "Close",
+  prevList: "Previous list",
+  nextList: "Next list",
+  filterCards: "Filter cards on this board",
+  newCard: "New card",
+  whatToDo: "What needs doing?",
+  list: "List",
+  isMainBoard: "This is the main board",
+  overview: "Overview",
+  listMenu: "List menu",
+  renameList: "Rename list",
+  repeatNames: { daily: "Every day", weekly: "Every week", monthly: "Every month" },
+  repeat: "Repeat",
+  noRepeat: "No repeat",
+  nextRepeat: "The next card is created on {date}, with the same people and a fresh checklist. Archiving stops the repeat.",
+  cardDetails: "Card details",
+  cardName: "Card name",
+  noLabelsYet: "No labels yet. Add them in the board settings.",
+  confirmDeleteChecklist: "Delete this checklist?",
+  deleteChecklist: "Delete checklist",
+  moveToArchive: "Move to archive",
+  saveAndClose: "Save and close",
 };
 
 export type Strings = typeof he;
@@ -393,4 +455,18 @@ export function formatDate(ms: number, lang: Lang, withTime = false) {
     month: 'short',
     ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
   }).format(new Date(ms));
+}
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** "היום" / "מחר" / "27 בדצמ׳" (the design's short due dates) */
+export function dueText(ms: number, lang: Lang) {
+  const d = new Date(ms);
+  const now = new Date();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (dayKey(d) === dayKey(now)) return lang === 'he' ? 'היום' : 'Today';
+  if (dayKey(d) === dayKey(tomorrow)) return lang === 'he' ? 'מחר' : 'Tomorrow';
+  if (dayKey(d) === dayKey(yesterday)) return lang === 'he' ? 'אתמול' : 'Yesterday';
+  return formatDate(ms, lang);
 }

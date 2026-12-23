@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
+import Icon from './Icon';
 
 /** "+ Add something" button that turns into a small form. */
 export default function InlineAdd({
@@ -26,8 +27,9 @@ export default function InlineAdd({
   };
   if (!open)
     return (
-      <button className={'add-btn ' + className} onClick={() => setOpen(true)}>
-        + {label}
+      <button type="button" className={'add-btn ' + className} onClick={() => setOpen(true)}>
+        <Icon name="plus" />
+        <span>{label}</span>
       </button>
     );
   return (
@@ -63,10 +65,10 @@ export default function InlineAdd({
         />
       )}
       <div className="row">
-        <button className="btn primary" type="submit">
+        <button className="primary" type="submit">
           {label}
         </button>
-        <button className="btn ghost" type="button" onClick={() => setOpen(false)}>
+        <button className="sub" type="button" onClick={() => setOpen(false)}>
           {t.cancel}
         </button>
       </div>

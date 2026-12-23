@@ -7,6 +7,7 @@ import type { ImportedBoard } from '../trelloImport';
 import type { DB } from './store';
 import { ME } from './seed';
 import { commit, db, init, revive, setImporter, subscribe, ts } from './store';
+import { advance, copyFor, today } from '../repeat';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -224,6 +225,19 @@ export async function createCard(boardId: string, listId: string, title: string,
 
 export async function updateCard(_boardId: string, cardId: string, data: Partial<Omit<Card, 'id'>>) {
   Object.assign(db.cards[cardId], data);
+  commit();
+}
+
+export async function rollRepeat(boardId: string, cardId: string) {
+  const cur = db.cards[cardId];
+  const rule = cur?.repeat;
+  const now = today();
+  if (!cur || !rule?.next || cur.archived || rule.next > now) return;
+  let day = rule.next;
+  while (advance(day, rule) <= now) day = advance(day, rule);
+  const copy = copyFor(cur as Card, day, rule);
+  if (!db.cards[copy.id]) db.cards[copy.id] = { id: copy.id, boardId, ...copy.data, createdAt: ts(Date.now()) } as never;
+  cur.repeat = null;
   commit();
 }
 

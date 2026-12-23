@@ -1,0 +1,6 @@
+.hanit-mark {position:relative;aspect-ratio:1;pointer-events:none}
+.hanit-mark img {display:block;width:100%;height:auto}
+.hanit-mark video,.hanit-mark canvas {position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.hanit-mark canvas {transform:scale(1.14)}
+.hanit-mark.live img {opacity:0}
+.hanit-mark.live canvas {opacity:1}

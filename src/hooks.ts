@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from './auth';
 import { brand } from './brand';
 import { refreshPush, syncReminders } from './push';
 import { setActor } from './activity';
-import { ensureTeamConfig, useAllCards, useAllLists, useBoards, useNotifications, useTeamConfig, useUsers } from './data';
+import { ensureTeamConfig, rollRepeat, useAllCards, useAllLists, useBoards, useNotifications, useTeamConfig, useUsers } from './data';
 import type { Board, BoardCard } from './types';
+import { dueRepeats } from './repeat';
 
 export const isDoneList = (title?: string) =>
   !!title && brand.doneListWords.some((w) => title.toLowerCase().includes(w.toLowerCase()));
@@ -56,6 +57,8 @@ export function useWorkspace() {
   const boards = useBoards(user?.uid);
   const boardIds = useMemo(() => (boards ?? []).map((b) => b.id), [boards]);
   const cards = useAllCards(boardIds);
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
   const lists = useAllLists(boardIds);
   const notifications = useNotifications(user?.uid);
   const users = useUsers();
@@ -77,6 +80,27 @@ export function useWorkspace() {
     if (!uid || !cards.length) return;
     const t = window.setTimeout(() => syncReminders(cards), 4000);
     return () => clearTimeout(t);
+  }, [uid, cards]);
+  // Recurring tasks: make today's copies (checked when cards change and every minute)
+  useEffect(() => {
+    if (!uid) return;
+    const busy = new Set<string>();
+    const run = () =>
+      dueRepeats(cardsRef.current).forEach((c) => {
+        const k = c.boardId + '/' + c.id;
+        if (busy.has(k)) return;
+        busy.add(k);
+        rollRepeat(c.boardId, c.id)
+          .catch((e) => console.warn('repeat failed', e))
+          .finally(() => setTimeout(() => busy.delete(k), 5000));
+      });
+    run();
+    const h = window.setInterval(run, 60000);
+    window.addEventListener('focus', run);
+    return () => {
+      clearInterval(h);
+      window.removeEventListener('focus', run);
+    };
   }, [uid, cards]);
   // Departments switched off: behave as if there are none (data stays in place)
   const deptById = useMemo(

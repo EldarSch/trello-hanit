@@ -1,0 +1,18 @@
+<svg width="340" height="340" viewBox="-170 -170 340 340" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#97f8f4">
+  <defs>
+    <g id="ticks">
+      <path d="M0-135V-122M0-160V-149M-4-142H4" stroke-width="2"/>
+      <path id="t" d="M0-135V-128" transform="rotate(5)"/>
+      <use href="#t" transform="rotate(5)"/><use href="#t" transform="rotate(10)"/><use href="#t" transform="rotate(15)"/>
+      <use href="#t" transform="rotate(20)"/>
+    </g>
+    <g id="arc"><use href="#ticks"/><use href="#ticks" transform="rotate(30)"/><use href="#ticks" transform="rotate(60)"/></g>
+    <g id="point"><path d="M-17-17L0-115 17-17 0 0Z"/><path d="M-17-17L0-115V0Z" fill="#97f8f4" fill-opacity=".55"/></g>
+    <g id="rose"><use href="#point"/><use href="#point" transform="rotate(90)"/><use href="#point" transform="rotate(180)"/><use href="#point" transform="rotate(270)"/></g>
+  </defs>
+  <g transform="rotate(-22)">
+  <circle r="138"/><circle r="145" opacity=".45"/><circle r="98" stroke-dasharray="2 5"/><circle r="70" opacity=".48"/>
+  <use href="#arc"/><use href="#arc" transform="rotate(90)"/><use href="#arc" transform="rotate(180)"/><use href="#arc" transform="rotate(270)"/>
+  <use href="#rose" transform="rotate(45) scale(.65)"/><use href="#rose"/><circle r="10" fill="#08233e"/><circle r="4"/>
+  </g>
+</svg>

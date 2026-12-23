@@ -1,0 +1,9 @@
+/* The "Hanit-19" design (from Eldar's ChatGPT handoff), then our app's own parts in the same look. */
+@import './style.css';
+@import './sections.css';
+@import './planner.css';
+@import './mark.css';
+@import './glass.css';
+@import './cinema.css';
+@import './login.css';
+@import './app.css';

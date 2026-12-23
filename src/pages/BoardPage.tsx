@@ -24,12 +24,12 @@ import { useI18n } from '../i18n';
 import { go, closeCard } from '../router';
 import type { Card } from '../types';
 import ListColumn from '../components/ListColumn';
-import ArchiveModal from '../components/ArchiveModal';
 import InlineAdd from '../components/InlineAdd';
 import { CardFace } from '../components/CardTile';
 import CardModal from '../components/CardModal';
 import BoardSettings from '../components/BoardSettings';
-import BoardSwitcher from '../components/BoardSwitcher';
+import BoardHero from '../components/BoardHero';
+import NewCardSheet from '../components/NewCardSheet';
 import Icon from '../components/Icon';
 import { useWs } from '../hooks';
 import { brand } from '../brand';
@@ -48,11 +48,11 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   const users = ws.users;
   const [dept, setDept] = useState('');
   const [settings, setSettings] = useState(false);
-  const [showArchive, setShowArchive] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState('');
   const [searching, setSearching] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [newCard, setNewCard] = useState(false);
 
   // Local ordering used while dragging so the UI moves instantly.
   const [listOrder, setListOrder] = useState<string[]>([]);
@@ -299,53 +299,74 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
     }
   };
 
+  const scrollLists = (dir: 1 | -1) => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const col = el.querySelector('.list') as HTMLElement | null;
+    const w = col ? col.getBoundingClientRect().width + 16 : el.clientWidth * 0.8;
+    // RTL: the next list is to the left
+    const rtl = getComputedStyle(el).direction === 'rtl';
+    el.scrollBy({ left: dir * w * (rtl ? -1 : 1), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+
   return (
-    <div className="board-page">
-      <div className="board-bar">
-        <BoardSwitcher board={board} />
-        <div className="spacer" />
+    <div className="board-page" style={{ ['--board-color' as string]: board.color || '#0b1a33' }}>
+      <BoardHero board={board} copied={copied} onShare={share} onSettings={() => setSettings(true)} />
+      <div className="row toolbar">
+        <button type="button" className="board-config" onClick={() => setSettings(true)}>
+          <Icon name="boardPeople" />
+          <span>{t.boardSettings}</span>
+        </button>
+        <button type="button" className={'board-config filter-mine' + (onlyMine ? ' select' : '')} onClick={() => setOnlyMine((v) => !v)} aria-pressed={onlyMine}>
+          <Icon name="user" />
+          <span>{t.filterMine}</span>
+        </button>
+        {brand.features.departments && (
+          <select
+            className={'dept-filter' + (dept ? ' on' : '')}
+            value={dept}
+            onChange={(e) => setDept(e.target.value)}
+            aria-label={t.department}
+          >
+            <option value="">{t.allDepartments}</option>
+            {ws.team.departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+            <option value="none">{t.noDepartment}</option>
+          </select>
+        )}
+        <button type="button" className="square desktop" onClick={() => scrollLists(-1)} aria-label={t.prevList} title={t.prevList}>
+          <Icon name="right" />
+        </button>
+        <button type="button" className="square desktop" onClick={() => scrollLists(1)} aria-label={t.nextList} title={t.nextList}>
+          <Icon name="left" />
+        </button>
+        <span className="spacer" />
         {searching || search ? (
           <input
             autoFocus
-            className="search"
-            placeholder={t.search}
+            className="board-search"
+            type="search"
+            placeholder={t.filterCards}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onBlur={() => setSearching(false)}
           />
         ) : (
-          <button className="glass-btn icon-only" onClick={() => setSearching(true)} aria-label={t.search}>
-            <Icon name="search" size={20} />
+          <button type="button" className="searchbar desktop" onClick={() => window.dispatchEvent(new Event('hanit-search'))}>
+            <Icon name="search" size={18} />
+            <span>{t.searchCards}</span>
+            <kbd>/</kbd>
           </button>
         )}
-        <button className={'glass-btn hide-mobile' + (onlyMine ? ' on' : '')} onClick={() => setOnlyMine((v) => !v)}>
-          <Icon name="filter" size={18} /> <span className="hide-sm">{t.filterMine}</span>
+        <button type="button" className="square mobile filter-btn" onClick={() => setSearching(true)} aria-label={t.filterCards} title={t.filterCards}>
+          <Icon name="filter" />
         </button>
-        {brand.features.departments && (
-        <select
-          className={'glass-btn dept-filter' + (dept ? ' on' : '')}
-          value={dept}
-          onChange={(e) => setDept(e.target.value)}
-          aria-label={t.department}
-          style={dept && ws.deptById[dept] ? { ['--dept' as string]: ws.deptById[dept].color } : undefined}
-        >
-          <option value="">{t.allDepartments}</option>
-          {ws.team.departments.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-          <option value="none">{t.noDepartment}</option>
-        </select>
-        )}
-        <button className="glass-btn icon-only" onClick={() => setShowArchive(true)} aria-label={t.viewArchive} title={t.viewArchive}>
-          <Icon name="archive" size={20} />
-        </button>
-        <button className="glass-btn icon-only" onClick={() => setSettings(true)} aria-label={t.boardMembers}>
-          <Icon name="users" size={20} />
-        </button>
-        <button className="glass-btn hide-mobile" onClick={share}>
-          <Icon name="link" size={18} /> <span className="hide-sm">{copied ? t.linkCopied : t.share}</span>
+        <button type="button" className="primary desktop" onClick={() => setNewCard(true)}>
+          <Icon name="plus" />
+          <span>{t.newCard}</span>
         </button>
       </div>
 
@@ -361,14 +382,16 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
         }}
         autoScroll={{ threshold: { x: 0, y: 0.15 }, acceleration: 8, canScroll: (el) => !el.classList.contains('board-canvas') }}
       >
-        <div className={'board-canvas' + (active ? ' is-dragging' : '')} ref={canvasRef}>
+        <div className="board-scene">
+        <div id="board" className={'board-canvas' + (active ? ' is-dragging' : '')} ref={canvasRef}>
           <SortableContext items={listOrder.map((id) => `list:${id}`)} strategy={horizontalListSortingStrategy}>
             {listOrder
               .map((id) => listById[id])
               .filter(Boolean)
-              .map((list) => (
+              .map((list, i) => (
                 <ListColumn
                   key={list.id}
+                  index={i}
                   list={list}
                   board={board}
                   users={users}
@@ -379,16 +402,17 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
                 />
               ))}
           </SortableContext>
-          <div className="list add-list">
+          <div className="newlist">
             <InlineAdd label={t.addList} placeholder={t.listTitle} onAdd={addList} />
           </div>
+        </div>
         </div>
         {activeCard && createPortal(<ArchiveZone label={t.dropToArchive} />, document.body)}
         {createPortal(
         <DragOverlay zIndex={1000}>
           {activeCard && (
             <div
-              className={'card overlay' + (activeCard.departmentId && ws.deptById[activeCard.departmentId] ? ' has-dept' : '')}
+              className={'card overlay' + (activeCard.completed ? ' done' : '') + (activeCard.departmentId && ws.deptById[activeCard.departmentId] ? ' has-dept' : '')}
               style={activeCard.departmentId && ws.deptById[activeCard.departmentId] ? { ['--dept' as string]: ws.deptById[activeCard.departmentId].color } : undefined}
             >
               <CardFace card={activeCard} board={board} users={users} />
@@ -396,9 +420,10 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
           )}
           {activeList && (
             <section className="list overlay">
-              <header className="list-header">
+              <div className="row head">
+                <i className="mark" />
                 <h3>{activeList.title}</h3>
-              </header>
+              </div>
             </section>
           )}
         </DragOverlay>,
@@ -409,8 +434,17 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
       {openCard && (
         <CardModal card={openCard} board={board} lists={lists} users={users} onClose={() => closeCard(boardId)} />
       )}
-      {showArchive && <ArchiveModal boardId={boardId} lists={lists} onClose={() => setShowArchive(false)} />}
       {settings && <BoardSettings board={board} users={users} onClose={() => setSettings(false)} />}
+      {newCard && (
+        <NewCardSheet
+          lists={listOrder.map((id) => listById[id]).filter(Boolean)}
+          onClose={() => setNewCard(false)}
+          onAdd={(listId, title) => {
+            addCard(listId, title);
+            setNewCard(false);
+          }}
+        />
+      )}
     </div>
   );
 }

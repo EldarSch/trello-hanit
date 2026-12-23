@@ -4,7 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import { I18nProvider } from './i18n';
 import { AuthProvider } from './auth';
-import './styles.css';
+import './styles/index.css';
 
 if (import.meta.env.VITE_DEMO !== 'true') registerSW({ immediate: true });
 

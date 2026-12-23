@@ -74,6 +74,14 @@ export interface Attachment {
   uploadedAt: number;
 }
 
+/** Repeats the card every day/week/month; `next` = date (YYYY-MM-DD) of the next copy. */
+export interface CardRepeat {
+  rate: 'daily' | 'weekly' | 'monthly';
+  /** day of the month for monthly repeats */
+  anchor: number;
+  next: string;
+}
+
 export interface Card {
   id: string;
   listId: string;
@@ -94,6 +102,7 @@ export interface Card {
   /** Marked as done with the round check button */
   completed?: boolean;
   completedAt?: number;
+  repeat?: CardRepeat | null;
   createdBy: string;
   createdAt?: Timestamp;
 }

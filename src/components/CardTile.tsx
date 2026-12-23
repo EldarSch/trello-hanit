@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { AppUser, Board, Card } from '../types';
-import { formatDate, useI18n } from '../i18n';
+import { dueText, useI18n } from '../i18n';
 import Avatar from './Avatar';
 import Icon from './Icon';
 import { useWs } from '../hooks';
@@ -31,12 +31,12 @@ interface Props {
 
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
-/** The round "done" button at the start of a card title */
-export function DoneCircle({ checked, onToggle, label }: { checked: boolean; onToggle?: () => void; label: string }) {
+/** The round "done" button on a card (fills in with a tick, like the design) */
+export function DoneCircle({ checked, onToggle, label, className = '' }: { checked: boolean; onToggle?: () => void; label: string; className?: string }) {
   return (
     <button
       type="button"
-      className={'done-circle' + (checked ? ' checked' : '')}
+      className={'complete done-circle' + (checked ? ' checked' : '') + (className ? ' ' + className : '')}
       aria-pressed={checked}
       aria-label={label}
       title={label}
@@ -49,11 +49,33 @@ export function DoneCircle({ checked, onToggle, label }: { checked: boolean; onT
         onToggle?.();
       }}
     >
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+      <svg viewBox="0 0 24 24" width="23" height="23" aria-hidden>
         <circle className="dc-ring" cx="12" cy="12" r="10" />
         <path className="dc-check" d="M7 12.5l3.3 3.3L17 9" />
       </svg>
     </button>
+  );
+}
+
+export const dueClass = (card: Card) => {
+  const s = dueState(card);
+  return card.completed || s === 'done' ? 'success' : s === 'overdue' ? 'urgent' : s === 'soon' ? 'soon' : '';
+};
+
+/** Avatars of the people on a card (up to 3, then +n) */
+export function AvatarStack({ ids, users, size = 28 }: { ids: string[]; users: Record<string, AppUser>; size?: number }) {
+  if (!ids.length) return null;
+  return (
+    <span className="stack">
+      {ids.slice(0, 3).map((id) => (
+        <Avatar key={id} user={users[id] ?? { displayName: '?' }} uid={id} size={size} />
+      ))}
+      {ids.length > 3 && (
+        <span className="avatar more" style={{ width: size, height: size }}>
+          +{ids.length - 3}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -64,86 +86,97 @@ export function CardFace({
   done,
   checked,
   onToggleDone,
-}: Omit<Props, 'onOpen' | 'bottomPos'> & { checked?: boolean; onToggleDone?: () => void }) {
+  listName,
+}: Omit<Props, 'onOpen' | 'bottomPos'> & { checked?: boolean; onToggleDone?: () => void; listName?: string }) {
   const { lang, t } = useI18n();
-  const isChecked = checked ?? !!card.completed;
+  const isChecked = done || (checked ?? !!card.completed);
   const labels = board.labels.filter((l) => card.labelIds?.includes(l.id));
   const items = card.checklists?.flatMap((c) => c.items) ?? [];
   const doneItems = items.filter((i) => i.done).length;
-  const due = dueState(card);
   const members = card.memberIds ?? [];
   const deptById = useWs()?.deptById;
   const dept = card.departmentId ? deptById?.[card.departmentId] : undefined;
+  const showLabels = labels.length > 0 || !!dept || !!listName;
   return (
     <>
-      {card.coverColor && <div className="card-cover" style={{ background: card.coverColor }} />}
-      <div className="card-top">
-        {!done && <DoneCircle checked={isChecked} onToggle={onToggleDone} label={isChecked ? t.markNotDone : t.markDone} />}
-        <div className="card-title" dir="auto">
-          {card.title}
-        </div>
-        {done ? (
-          <span className="done-check" aria-label="done">
-            <Icon name="check" size={22} stroke={3} />
-          </span>
-        ) : (
-          <span className="card-dots" aria-hidden>
-            <Icon name="dots" size={20} stroke={3} />
-          </span>
-        )}
-      </div>
-      {(labels.length > 0 || dept) && (
-        <div className="card-labels">
+      {card.coverColor && <div className="cover" style={{ background: card.coverColor }} />}
+      {showLabels && (
+        <div className="labels">
           {dept && (
-            <span className="label-chip dept-chip" style={{ background: dept.color }}>
+            <span className="chip dept-chip" style={{ ['--tone' as string]: dept.color }}>
               {dept.name}
             </span>
           )}
           {labels.map((l) => (
-            <span key={l.id} className={'label-chip' + (l.name ? '' : ' bare')} style={{ background: l.color }} title={l.name}>
+            <span key={l.id} className={'chip' + (l.name ? '' : ' bare')} style={{ ['--tone' as string]: chipTone(l.color) }} title={l.name}>
               {l.name}
             </span>
           ))}
+          {!labels.length && !dept && listName && <span className="muted">{listName}</span>}
         </div>
       )}
-      <div className="badges">
-        {members.length > 0 && (
-          <span className="card-members">
-            {members.slice(0, 3).map((id) => (
-              <Avatar key={id} user={users[id]} size={28} />
-            ))}
-            {members.length > 3 && <span className="more">+{members.length - 3}</span>}
+      <DoneCircle
+        checked={isChecked}
+        onToggle={done ? undefined : onToggleDone}
+        label={isChecked ? t.markNotDone : t.markDone}
+        className={done ? 'locked' : ''}
+      />
+      <h3 dir="auto">{card.title}</h3>
+      {items.length > 0 && (
+        <div className="row progress">
+          <Icon name="tasks" size={17} />
+          <span dir="ltr">
+            {doneItems}/{items.length}
+          </span>
+          <div className="bar">
+            <i style={{ width: `${(doneItems / items.length) * 100}%` }} />
+          </div>
+        </div>
+      )}
+      <div className="meta">
+        {card.repeat && (
+          <span className="stat aqua" title={t.repeatNames[card.repeat.rate]}>
+            <Icon name="recur" size={16} />
+            {t.repeatNames[card.repeat.rate]}
           </span>
         )}
-        {items.length > 0 && (
-          <span className={'badge' + (doneItems === items.length ? ' due-done' : '')}>
-            <Icon name="checkbox" size={16} /> {doneItems}/{items.length}
+        {card.dueDate && (
+          <span className={'stat ' + (done ? 'success' : dueClass(card))}>
+            <Icon name="cal" size={16} />
+            {dueText(card.dueDate, lang)}
           </span>
         )}
         {card.commentCount > 0 && (
-          <span className="badge">
-            <Icon name="comment" size={16} /> {card.commentCount}
+          <span className="stat">
+            <Icon name="chat" size={16} />
+            {card.commentCount}
           </span>
         )}
         {card.attachments?.length > 0 && (
-          <span className="badge">
-            <Icon name="clip" size={16} /> {card.attachments.length}
+          <span className="stat">
+            <Icon name="clip" size={16} />
+            {card.attachments.length}
           </span>
         )}
-        {card.description && (
-          <span className="badge" title="description">
-            <Icon name="desc" size={16} />
-          </span>
-        )}
-        {card.dueDate && !done && (
-          <span className={`badge due-${due}`}>
-            <Icon name="clock" size={15} /> {formatDate(card.dueDate, lang)}
-          </span>
-        )}
+        <AvatarStack ids={members} users={users} />
       </div>
     </>
   );
 }
+
+/** Trello's strong label colors are toned to the design's soft chip colors. */
+const TONES: Record<string, string> = {
+  '#22a06b': '#72e0a6', '#4bce97': '#72e0a6', '#61bd4f': '#72e0a6', '#1f845a': '#72e0a6',
+  '#e2b203': '#ffd47c', '#f5cd47': '#ffd47c', '#f2d600': '#ffd47c',
+  '#f97316': '#ffbe74', '#fea362': '#ffbe74', '#ff9f1a': '#ffbe74', '#c25100': '#ffbe74',
+  '#e5484d': '#ff907e', '#f87168': '#ff907e', '#eb5a46': '#ff907e', '#c9372c': '#ff907e',
+  '#8e4ec6': '#c3a8ff', '#9f8fef': '#c3a8ff', '#c377e0': '#c3a8ff', '#6e5dc6': '#adadff',
+  '#1f6feb': '#72bfff', '#579dff': '#72bfff', '#0079bf': '#72bfff', '#0c66e4': '#72bfff',
+  '#06b6d4': '#50e0c9', '#6cc3e0': '#50e0c9', '#00c2e0': '#50e0c9', '#227d9b': '#50e0c9',
+  '#64748b': '#a9bdd0', '#8590a2': '#a9bdd0', '#b3bac5': '#a9bdd0',
+  '#94c748': '#b7e084', '#51e898': '#b7e084', '#e774bb': '#ff98be', '#ff78cb': '#ff98be', '#ae4787': '#ff98be',
+};
+export const chipTone = (c: string) => TONES[(c || '').toLowerCase()] ?? c;
 
 export default function CardTile(props: Props) {
   const { card, onOpen, board, bottomPos } = props;
@@ -184,6 +217,7 @@ export default function CardTile(props: Props) {
   };
   const deptById = useWs()?.deptById;
   const dept = card.departmentId ? deptById?.[card.departmentId] : undefined;
+  const labelCount = (card.labelIds ?? []).filter((id) => board.labels.some((l) => l.id === id)).length + (dept ? 1 : 0);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `card:${card.id}`,
     data: { type: 'card', listId: card.listId },
@@ -194,7 +228,8 @@ export default function CardTile(props: Props) {
       className={
         'card' +
         (isDragging ? ' dragging' : '') +
-        (props.done ? ' is-done' : '') +
+        (props.done || card.completed ? ' done' : '') +
+        (!labelCount ? ' no-labels' : '') +
         (dept ? ' has-dept' : '') +
         (card.completed || phase !== 'idle' ? ' is-completed' : '') +
         (phase === 'checking' ? ' checking' : '') +

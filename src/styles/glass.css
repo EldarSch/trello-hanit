@@ -1,0 +1,113 @@
+/* Use a single blurred backdrop per column, so cards on a long list stay cheap to scroll. */
+:root{
+  --edge: #98d9f955;
+  --rim: inset 0 1px 0 #d8feff38,inset 1px 0 0 #9ddfff10,0 6px 18px #010b1d33;
+  --frost: radial-gradient(ellipse at 5% 7%,#81ebf523,transparent 48%),
+           linear-gradient(119deg,#285470ca,#14334ecc 54%,#0c2a45d9);
+}
+.board-scene::before{
+  background:radial-gradient(ellipse at 3% 76%,#05d4e980,transparent 43%),
+             radial-gradient(ellipse at 87% 32%,#047fc28c,transparent 48%),
+             url(../assets/v19/night-wave.webp) 34% 50%/cover no-repeat;
+  mask-image:linear-gradient(transparent,#000 28%,#000 92%,#000d);
+  opacity:.97;filter:blur(1.2px);
+}
+#board .list{
+  background:linear-gradient(138deg,#102e47c9,#03182bab 70%,#06192fc9);
+  border-color:var(--edge);border-top-color:#b5efff87;
+  border-radius:19px;box-shadow:var(--rim);
+}
+@supports ((backdrop-filter:blur(10px)) or (-webkit-backdrop-filter:blur(10px))){
+  #board .list{
+    -webkit-backdrop-filter:blur(13px) saturate(1.12);
+    backdrop-filter:blur(13px) saturate(1.12);
+    background:linear-gradient(138deg,#0a2439a8,#04172982 70%,#05172b9c);
+  }
+}
+#board .card:not(:hover),.scene .card:not(:hover),#board .card{
+  background:var(--frost);
+  box-shadow:var(--rim);
+  border-color:#a8e5ff4f;
+  border-top-color:#bdefff7a;
+  border-radius:16px;
+}
+#board .card::before,.scene .card::before{
+  content:"";pointer-events:none;position:absolute;inset:0;
+  background:linear-gradient(120deg,#caffff0c,transparent 32%,transparent 58%,#faffff08 73%,transparent 91%);
+}
+.card .complete span{border-color:#b1d6e6}
+.card .chip{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 18%,transparent)}
+.card .meta{color:#d7eefa}
+.card .bar{background:#aad9f73b}
+.card .bar i{background:linear-gradient(90deg,#75f5e6,#40e4c9)}
+.card.done h3{color:#c5d6e7}
+#board .head .num{background:#b8ecff24;color:#e2f8ff}
+#board .head button{color:#cfedff}
+body[data-page=board] .toolbar{
+  background:radial-gradient(ellipse at 53% 135%,#10608161,transparent 65%),
+    linear-gradient(100deg,#071c31,color-mix(in srgb,var(--board-color) 38%,#123f56),#071e32);
+  color:#e3f5ff;
+}
+#board .newlist,.scene .panel:not(.identity),.scene .tabs,.scene .local-search,
+dialog.sheet[open],#welcome{
+  border-color:var(--edge);box-shadow:var(--rim);
+  background:linear-gradient(118deg,#1a4159de,#0a223adf 72%,#0c2a40e3);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+dialog.sheet[open],#welcome{box-shadow:var(--rim),0 20px 72px #0009}
+dialog.sheet .topline,dialog.sheet .foot{background:#0b253de8;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+@media (max-width:800px){
+  nav{background:linear-gradient(114deg,#155063eb,#0a263ff5 53%,#0b2035f5);
+    border-color:#a1eeff59;box-shadow:inset 0 1px 0 #dcffff14;
+    -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+  nav .on:after{box-shadow:0 0 14px #6cffef6b}
+  #board .list{border-radius:18px}
+}
+@media (hover:hover){
+  #board .card:hover,.scene .card:hover{background:linear-gradient(115deg,#28546ee8,#14354df2);
+    border-color:#83fff4ab;box-shadow:var(--rim);border-radius:16px}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  #board .list,dialog.sheet[open],.scene .panel,.scene .tabs,#welcome{background:#0a2036}
+  #board .card:not(:hover),.scene .card:not(:hover){background:#142e48;border-color:#86b2c5}
+}
+
+/* Keep the shortcuts on the title side of the ship, clear of its play/pause target. */
+.hero .board-shortcuts {
+  position:relative;
+  gap:5px;
+}
+.hero .board-shortcuts button {
+  width:40px;height:40px;min-height:40px;padding:0;
+  border-radius:12px;color:#e0f4ff;background:#082a4099;
+  border:1px solid #91d9fc38;
+  box-shadow:inset 0 1px #d9faff0d;
+}
+.hero .board-shortcuts svg {width:19px;height:19px}
+@media(min-width:801px) {
+  .hero .board-shortcuts .share {width:auto;padding:0 13px}
+}
+@media(max-width:800px){
+  .hero .board-shortcuts {
+    gap:0;border-radius:13px;background:linear-gradient(115deg,#0b2539bf,#123b52a6);
+    box-shadow:inset 0 0 0 1px #88cdea36,inset 0 1px #e0ffff14;
+  }
+  .hero .board-shortcuts button {
+    width:clamp(36px,11.6vw,44px);background:transparent;box-shadow:none;border:0;
+  }
+  .hero .board-shortcuts button+button::before {
+    content:"";position:absolute;inset-inline-start:0;width:1px;height:16px;background:#9ad5ef33;
+  }
+  .hero .board-shortcuts button {position:relative}
+  .hero .motion-switch {width:min(44%,210px)}
+  .board-scene #board {padding-top:10px}
+}
+@media(max-height:510px) {
+  .hero .board-shortcuts {max-width:none}
+  .hero .board-shortcuts button {height:36px;min-height:36px}
+  .hero .board-shortcuts button .desktop {display:none}
+}
+@media(hover:hover){
+  .hero .board-shortcuts button:hover {background:#21516dca}
+}
+.hero .board-shortcuts button:active {background:#1d4f68}
