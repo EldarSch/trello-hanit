@@ -260,6 +260,10 @@ const he = {
   lateShort: "באיחור",
   openTab: "פתוחות",
   archiveShort: "ארכיון",
+  replayOpening: "▶ הפעלה חוזרת של הפתיח",
+  openingsTitle: "אנימציות פתיחה (תצוגה מקדימה)",
+  boardOpening: "פתיח הלוח: סערה והספינה מפליגה",
+  loginOpening: "פתיח הכניסה: הסמל עולה (מתנתק ומציג)",
 };
 
 const en: typeof he = {
@@ -520,6 +524,10 @@ const en: typeof he = {
   lateShort: "late",
   openTab: "Open",
   archiveShort: "Archive",
+  replayOpening: "▶ Replay the opening",
+  openingsTitle: "Opening animations (preview)",
+  boardOpening: "Board opening: storm and the ship sailing in",
+  loginOpening: "Sign-in opening: the emblem rises (signs out)",
 };
 
 export type Strings = typeof he;

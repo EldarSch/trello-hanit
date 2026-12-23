@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth';
 import { brand } from '../brand';
 import { useI18n } from '../i18n';
-import { startLoginWatch } from '../scene/opening';
+import { playLoginOpening, startLoginWatch } from '../scene/opening';
 import { maybePlayLoginOpening } from '../scene/openingPolicy';
 import { syncCrest } from '../scene/crest';
+
+const DEMO = import.meta.env.VITE_DEMO === 'true';
 
 /** The design's sign-in screen: calm sea, the emblem, and one button (Google sign-in). */
 export default function Login() {
@@ -14,7 +16,15 @@ export default function Login() {
   const watch = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const stop = startLoginWatch(watch.current!);
-    maybePlayLoginOpening();
+    let replay = false;
+    try {
+      replay = sessionStorage.getItem('hanit-replay-login') === '1';
+      sessionStorage.removeItem('hanit-replay-login');
+    } catch {
+      /* ignore */
+    }
+    if (replay) setTimeout(playLoginOpening, 150);
+    else maybePlayLoginOpening();
     syncCrest();
     return () => {
       stop();
@@ -49,6 +59,11 @@ export default function Login() {
           </button>
           <p id="storage-note">{t.signInNote}</p>
           {err && <p className="login-error">{err}</p>}
+          {DEMO && (
+            <button type="button" className="link-btn replay-btn" onClick={() => playLoginOpening()}>
+              {t.replayOpening}
+            </button>
+          )}
         </div>
       </section>
     </div>

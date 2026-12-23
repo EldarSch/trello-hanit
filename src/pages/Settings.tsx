@@ -15,6 +15,9 @@ import ImportTrello from '../components/ImportTrello';
 import BoardSettings from '../components/BoardSettings';
 import PageFrame, { Group, Num, Option } from '../components/PageFrame';
 import { showMyTasks } from './MyTasks';
+import { playBoardOpening } from '../scene/opening';
+
+const DEMO = import.meta.env.VITE_DEMO === 'true';
 
 /** "Profile" and "Settings" share one page with two tabs, like the design. */
 export default function Settings({ tab }: { tab: 'profile' | 'settings' }) {
@@ -113,6 +116,30 @@ export default function Settings({ tab }: { tab: 'profile' | 'settings' }) {
         </div>
         <div>
           {pushConfigured && <PushSettings />}
+          {DEMO && (
+            <Group title={t.openingsTitle}>
+              <Option
+                icon="replay"
+                text={t.boardOpening}
+                onClick={() => {
+                  go('/');
+                  setTimeout(playBoardOpening, 400);
+                }}
+              />
+              <Option
+                icon="replay"
+                text={t.loginOpening}
+                onClick={() => {
+                  try {
+                    sessionStorage.setItem('hanit-replay-login', '1');
+                  } catch {
+                    /* ignore */
+                  }
+                  logout();
+                }}
+              />
+            </Group>
+          )}
           <Group title={t.settingsData}>
             <Option icon="upload" text={t.importTrello} onClick={() => setImporting(true)} />
           </Group>
