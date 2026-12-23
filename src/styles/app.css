@@ -242,3 +242,33 @@ dialog.sheet .content p { margin: 0; }
 
 /* the design hides the browser's own focus ring on the sheet title */
 .sheet-title:focus { outline: 0; }
+
+/* color dots (board colors, label colors) */
+.swatches .swatch { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; border: 1px solid #ffffff40; }
+.swatches .swatch.on { outline: 2px solid #caefff; outline-offset: 3px; }
+
+/* board settings sheet */
+.board-settings .content > input.full, .board-settings .content > select { width: 100%; }
+.member-list { display: grid; gap: 4px; max-height: 240px; overflow: auto; }
+.picker-row { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: flex-start; padding: 6px 8px; min-height: 44px; border-radius: 12px; background: #0d263c99; text-align: start; }
+.picker-row.static { cursor: default; }
+.label-editor { display: grid; gap: 8px; }
+.label-editor .row select { width: 56px; min-height: 40px; padding: 0; }
+.board-settings hr { border: 0; border-top: 1px solid #91b9d029; margin: 8px 0; }
+
+/* settings page */
+.select-option select { width: auto; max-width: 48%; min-height: 38px; padding: 4px 10px; margin-inline-start: auto; }
+.pad-note { padding: 16px 18px; margin: 0; display: flex; gap: 8px; align-items: flex-start; }
+.dept-rows { display: grid; gap: 8px; }
+.dept-row { display: flex; gap: 8px; align-items: center; }
+.dept-row input[type='color'] { width: 44px; height: 40px; padding: 2px; flex: none; }
+.dept-row input:not([type]) { flex: 1; }
+.late-count { color: #ffae95; }
+.notif-text { color: #c6d8e8; font-weight: 400; }
+.choose-screen { position: relative; }
+.choose-screen .lang-corner { position: absolute; top: max(12px, env(safe-area-inset-top)); inset-inline-end: 12px; }
+.choose-list { max-height: 40vh; overflow: auto; }
+.choose-row .choose-me { color: var(--a); font-weight: 700; }
+.card .meta:empty { display: none; }
+/* the profile's ".identity" box must not paint behind the sign-in titles */
+.login-screen .identity { background: none; padding: 0; }

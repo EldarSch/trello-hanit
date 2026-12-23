@@ -593,10 +593,10 @@ export async function sendNotification(toUid: string, n: Omit<AppNotification, '
   );
 }
 
-export async function markNotificationsRead(userId: string, ids: string[]) {
+export async function markNotificationsRead(userId: string, ids: string[], read = true) {
   for (let i = 0; i < ids.length; i += 400) {
     const b = writeBatch(db);
-    ids.slice(i, i + 400).forEach((id) => b.update(doc(db, 'users', userId, 'notifications', id), { read: true }));
+    ids.slice(i, i + 400).forEach((id) => b.update(doc(db, 'users', userId, 'notifications', id), { read }));
     await b.commit();
   }
 }

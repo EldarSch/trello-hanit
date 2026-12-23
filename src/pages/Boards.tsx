@@ -5,6 +5,8 @@ import { createBoard, useBoards } from '../data';
 import { useI18n } from '../i18n';
 import { go } from '../router';
 import ImportTrello from '../components/ImportTrello';
+import Icon from '../components/Icon';
+import PageFrame from '../components/PageFrame';
 
 export default function Boards() {
   const { user } = useAuth();
@@ -28,22 +30,32 @@ export default function Boards() {
   const shared = boards?.filter((b) => b.ownerId !== user?.uid) ?? [];
 
   const tile = (b: (typeof mine)[number]) => (
-    <button key={b.id} className="board-tile" style={{ background: b.color }} onClick={() => go(`/b/${b.id}`)}>
+    <button
+      type="button"
+      key={b.id}
+      className="board-tile"
+      style={{ background: `linear-gradient(150deg, ${b.color}, #0a1d33)` }}
+      onClick={() => go(`/b/${b.id}`)}
+    >
       {b.title}
     </button>
   );
 
   return (
-    <main className="page boards-page">
-      <div className="row">
-        <h2 className="grow">{t.myBoards}</h2>
-        <button className="btn" onClick={() => setImporting(true)}>
-          ⇪ {t.importTrello}
+    <PageFrame
+      name="boards"
+      back
+      title={t.myBoards}
+      actions={
+        <button type="button" className="glass" onClick={() => setImporting(true)}>
+          <Icon name="upload" />
+          <span>{t.importTrello}</span>
         </button>
-      </div>
+      }
+    >
       {importing && <ImportTrello onClose={() => setImporting(false)} />}
       {boards === null ? (
-        <p className="muted">{t.loading}</p>
+        <p className="note">{t.loading}</p>
       ) : (
         <div className="board-grid">
           {mine.map(tile)}
@@ -63,28 +75,28 @@ export default function Boards() {
                 ))}
               </div>
               <div className="row">
-                <button className="btn primary" type="submit">
+                <button className="primary grow" type="submit">
                   {t.create}
                 </button>
-                <button className="btn ghost" type="button" onClick={() => setCreating(false)}>
+                <button className="sub" type="button" onClick={() => setCreating(false)}>
                   {t.cancel}
                 </button>
               </div>
             </form>
           ) : (
-            <button className="board-tile add" onClick={() => setCreating(true)}>
-              + {t.newBoard}
+            <button type="button" className="board-tile add" onClick={() => setCreating(true)}>
+              <Icon name="plus" /> {t.newBoard}
             </button>
           )}
         </div>
       )}
-      {boards && boards.length === 0 && !creating && <p className="muted">{t.noBoards}</p>}
+      {boards && boards.length === 0 && !creating && <p className="note">{t.noBoards}</p>}
       {shared.length > 0 && (
-        <>
+        <section className="group section-gap">
           <h2>{t.sharedWithMe}</h2>
           <div className="board-grid">{shared.map(tile)}</div>
-        </>
+        </section>
       )}
-    </main>
+    </PageFrame>
   );
 }

@@ -26,6 +26,8 @@ export function useRoute() {
     page,
     boardId: parts[0] === 'b' ? parts[1] : undefined,
     cardId: parts[0] === 'b' && parts[2] === 'c' ? parts[3] : undefined,
+    /** "/archive/<boardId>", "/my/<uid>" (one teammate's tasks) */
+    param: parts[0] !== 'b' ? parts[1] : undefined,
   };
 }
 
@@ -33,13 +35,26 @@ export function useRoute() {
 // (My tasks, Notifications, Activity) is closed.
 let returnTo: string | null = null;
 
-export const go = (path: string) => {
+export const go = (path: string, back = false) => {
   if (!/\/c\//.test(path)) returnTo = null;
+  if (!back) {
+    trail.push(current() || '/');
+    if (trail.length > 30) trail.shift();
+  }
   if (MEMORY) {
     memoryPath = path;
     window.dispatchEvent(new Event(EVENT));
   } else window.location.hash = path;
 };
+
+/** The "back" arrow on inner pages: the screen you came from, else the main board. */
+export const goBack = () => {
+  const here = current();
+  let to = trail.pop();
+  while (to !== undefined && to === here) to = trail.pop();
+  go(to ?? '/', true);
+};
+const trail: string[] = [];
 
 /** Open a card, remembering the current screen so closing it comes back here. */
 export const openCard = (boardId: string, cardId: string) => {

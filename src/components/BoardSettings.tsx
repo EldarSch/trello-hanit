@@ -29,8 +29,7 @@ export default function BoardSettings({
     .filter((u) => !filter || `${u.displayName} ${u.email}`.toLowerCase().includes(filter.toLowerCase()));
 
   return (
-    <Modal onClose={onClose}>
-      <h2>{t.boardSettings}</h2>
+    <Modal onClose={onClose} title={t.boardSettings} className="board-settings">
 
       <h4>{t.boardTitle}</h4>
       <input
@@ -72,7 +71,7 @@ export default function BoardSettings({
         ))}
       </div>
       <h4>{t.addMember}</h4>
-      <input className="full" placeholder="🔍" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <input className="full" placeholder={t.searchTeam} value={filter} onChange={(e) => setFilter(e.target.value)} />
       <div className="member-list">
         {others.length === 0 && <p className="muted small">{t.noOtherUsers}</p>}
         {others.map((u) => (
@@ -110,13 +109,13 @@ export default function BoardSettings({
                 setLabels(board.labels.map((x) => (x.id === l.id ? { ...x, name: e.target.value } : x)))
               }
             />
-            <button className="icon-btn" onClick={() => setLabels(board.labels.filter((x) => x.id !== l.id))}>
+            <button className="square" onClick={() => setLabels(board.labels.filter((x) => x.id !== l.id))}>
               ✕
             </button>
           </div>
         ))}
         <button
-          className="btn"
+          className="sub"
           onClick={() =>
             setLabels([
               ...board.labels,
@@ -132,7 +131,7 @@ export default function BoardSettings({
         <>
           <hr />
           <button
-            className="btn danger"
+            className="sub danger"
             onClick={async () => {
               if (!ask(t.confirmDeleteBoard)) return;
               onClose();

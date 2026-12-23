@@ -1,74 +1,175 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatDate, useI18n } from '../i18n';
+import { useI18n } from '../i18n';
 import { dueGroup, useWs } from '../hooks';
 import { openCard } from '../router';
-import { updateCard } from '../data';
-import { offerUndo } from '../undo';
-import { logActivity } from '../activity';
+import { archiveCard, completeCard, uncompleteCard } from '../cardActions';
+import { ask } from '../dialogs';
 import type { BoardCard } from '../types';
 import Icon from './Icon';
-import { DoneCircle } from './CardTile';
+import { CardFace, dueClass } from './CardTile';
+import MoveSheet from './MoveSheet';
 
-/** One card in a cross-board list (My tasks, team, reminders), with the round "done" button. */
-export default function TaskRow({ card }: { card: BoardCard }) {
-  const { lang, t } = useI18n();
-  const { boardById, lists, cards } = useWs();
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * One card in a cross-board list (My tasks, a teammate's tasks), drawn like a board card.
+ * With `swipe`: slide right to mark done, slide left for "move" and "archive" (the design's gestures).
+ */
+export default function TaskRow({ card, swipe = false }: { card: BoardCard; swipe?: boolean }) {
+  const { t } = useI18n();
+  const { boardById, lists, cards, users } = useWs();
   const board = boardById[card.boardId];
   const list = lists[card.listId];
-  const g = dueGroup(card, list?.title);
-  const items = card.checklists?.flatMap((c) => c.items) ?? [];
+  const inDoneList = dueGroup(card, list?.title) === 'done' && !card.completed;
   const [checking, setChecking] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
+  const suppress = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const checked = checking || !!card.completed;
 
   const toggle = () => {
     if (checking) return;
-    if (card.completed) {
-      updateCard(card.boardId, card.id, { completed: false, completedAt: 0 });
-      logActivity('uncompleted', card);
-      return;
-    }
-    navigator.vibrate?.(12);
+    if (card.completed) return uncompleteCard(card);
+    if (!reduced()) navigator.vibrate?.(12);
     setChecking(true);
-    const prevPos = card.pos;
     timer.current = window.setTimeout(() => {
-      // like on the board: a finished card goes to the bottom of its list
-      const sameList = cards.filter((c) => c.boardId === card.boardId && c.listId === card.listId);
-      const bottom = Math.max(card.pos, ...sameList.map((c) => c.pos)) + (sameList.some((c) => c.pos > card.pos) ? 1024 : 0);
-      updateCard(card.boardId, card.id, { completed: true, completedAt: Date.now(), pos: bottom });
-      logActivity('completed', card);
-      offerUndo(t.cardDone, () => updateCard(card.boardId, card.id, { completed: false, completedAt: 0, pos: prevPos }));
+      completeCard(card, cards, t);
       setChecking(false);
-    }, 800);
+    }, 700);
   };
 
+  // Swipe gesture (pointer events, so it works with touch and mouse)
+  useEffect(() => {
+    if (!swipe) return;
+    const row = rowRef.current!;
+    const el = cardRef.current!;
+    let g: { id: number; x: number; y: number; dx: number; opened: boolean; locked: boolean } | null = null;
+    const down = (e: PointerEvent) => {
+      if (!e.isPrimary || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, opened: row.classList.contains('revealed'), locked: false };
+    };
+    const move = (e: PointerEvent) => {
+      if (!g || e.pointerId !== g.id) return;
+      const dx = e.clientX - g.x;
+      const dy = e.clientY - g.y;
+      if (!g.locked) {
+        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) return void (g = null);
+        if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+        g.locked = true;
+        el.setPointerCapture(g.id);
+        el.classList.add('sliding');
+      }
+      g.dx = dx;
+      const x = Math.min(112, Math.max(-162, dx - (g.opened ? 152 : 0)));
+      el.style.transform = `translateX(${x}px)`;
+      row.classList.toggle('checking', x > 0);
+      row.classList.toggle('check-ready', x >= 74);
+    };
+    const finish = (e: PointerEvent) => {
+      const s = g;
+      if (!s || s.id !== e.pointerId) return;
+      g = null;
+      if (!s.locked) return;
+      el.classList.remove('sliding');
+      el.style.transform = '';
+      row.classList.remove('checking', 'check-ready');
+      if (e.type === 'pointercancel') return;
+      suppress.current = performance.now() + 300;
+      if (!s.opened && s.dx >= 74) toggle();
+      else setOpen(s.opened ? s.dx < 45 : s.dx < -46);
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', finish);
+    el.addEventListener('pointercancel', finish);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', finish);
+      el.removeEventListener('pointercancel', finish);
+    };
+  });
+
+  // Close the revealed buttons when touching anywhere else
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!rowRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  if (!board) return null;
+  const checked = checking || !!card.completed;
+  const face = (
+    <div
+      ref={cardRef}
+      role="button"
+      tabIndex={0}
+      aria-label={card.title}
+      className={
+        'card' +
+        (checked || inDoneList ? ' done is-completed' : '') +
+        (checking ? ' checking' : '') +
+        (!card.labelIds?.some((id) => board.labels.some((l) => l.id === id)) ? ' no-labels' : '')
+      }
+      onClick={() => {
+        if (performance.now() < suppress.current) return;
+        if (open) return setOpen(false);
+        openCard(card.boardId, card.id);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openCard(card.boardId, card.id);
+        }
+      }}
+    >
+      <CardFace
+        card={card}
+        board={board}
+        users={users}
+        done={inDoneList}
+        checked={checked}
+        onToggleDone={toggle}
+        listName={list ? `${board.title} · ${list.title}` : board.title}
+      />
+    </div>
+  );
+  if (!swipe) return face;
   return (
-    <div className={'task-row' + (checked ? ' is-completed' : '') + (checking ? ' checking' : '')}>
-      <DoneCircle checked={checked} onToggle={toggle} label={checked ? t.markNotDone : t.markDone} />
-      <button className="task-open" onClick={() => openCard(card.boardId, card.id)}>
-        <span className={'task-dot ' + g} aria-hidden />
-        <span className="task-main">
-          <span className="task-title" dir="auto">
-            {card.title}
-          </span>
-          <span className="task-meta">
-            {board?.title} · {list?.title}
-          </span>
-        </span>
-        <span className="task-badges">
-          {items.length > 0 && (
-            <span className="badge">
-              <Icon name="checkbox" size={15} /> {items.filter((i) => i.done).length}/{items.length}
-            </span>
-          )}
-          {card.dueDate && (
-            <span className={`badge due-${g === 'done' ? 'done' : g === 'overdue' ? 'overdue' : g === 'soon' ? 'soon' : 'normal'}`}>
-              <Icon name="clock" size={15} /> {formatDate(card.dueDate, lang)}
-            </span>
-          )}
-        </span>
-      </button>
+    <div ref={rowRef} className={'swipe-row' + (open ? ' revealed' : '')} data-due={dueClass(card)}>
+      <div className="swipe-tools" ref={(el) => el?.toggleAttribute('inert', !open)}>
+        <button type="button" onClick={() => (setOpen(false), setMoving(true))}>
+          <Icon name="board" />
+          <span>{t.move}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            if (card.repeat && !ask(t.archiveStopsRepeat)) return;
+            archiveCard(card, t);
+          }}
+        >
+          <Icon name="archive" />
+          <span>{t.archiveShort}</span>
+        </button>
+      </div>
+      <div className="check-under">
+        <Icon name={card.completed ? 'undo' : 'check'} size={24} />
+      </div>
+      {face}
+      {moving && <MoveSheet card={card} onClose={() => setMoving(false)} />}
     </div>
   );
 }

@@ -21,7 +21,7 @@ function init(){
   scene.setAttribute('aria-hidden','true');
   scene.append(canvas);
   const ctx = canvas.getContext('2d', {alpha:false});
-  if (!ctx) return;
+  if (!ctx) { api = { attach(){} }; return; }
   const toggle = document.createElement('button');
   toggle.className = 'motion-switch';
   toggle.type = 'button';

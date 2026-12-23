@@ -36,55 +36,56 @@ export default function ChooseName({ users }: { users: Record<string, AppUser> }
   };
 
   return (
-    <div className="shell" style={{ ['--sea' as string]: `url(${brand.background})`, ['--side-w' as string]: '0px' }}>
-      <div className="sky" aria-hidden />
-      <div className="login">
-        <button className="glass-btn lang-corner" onClick={toggle}>
-          {lang === 'he' ? 'English' : 'עברית'}
-        </button>
-        <div className="login-card choose-card">
-          <img src={brand.logo} alt="" className="login-logo small" />
-          <h1 className="choose-title">{t.chooseTitle}</h1>
-          <p className="choose-hint">{t.chooseHint}</p>
-          {!typing && names.length > 0 && (
-            <>
-              <input className="choose-search" placeholder={t.searchName} value={q} onChange={(e) => setQ(e.target.value)} />
-              <div className="choose-list">
-                {shown.map((u) => (
-                  <button key={u.uid} className="choose-row" disabled={busy} onClick={() => pick(u.displayName, u.uid)}>
-                    <Avatar user={u} size={34} />
-                    <span>{u.displayName}</span>
-                    <span className="choose-me">{t.thisIsMe}</span>
-                  </button>
-                ))}
-              </div>
-              <button className="btn link-btn" onClick={() => setTyping(true)}>
-                {t.notOnList}
-              </button>
-            </>
-          )}
-          {(typing || names.length === 0) && (
-            <form
-              className="choose-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                pick(name);
-              }}
-            >
-              <label className="muted small">{t.yourName}</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-              <button className="btn primary" disabled={!name.trim() || busy}>
-                {t.continueBtn}
-              </button>
-              {names.length > 0 && (
-                <button type="button" className="btn link-btn" onClick={() => setTyping(false)}>
-                  {t.back}
+    <div className="choose-screen">
+      <button type="button" className="lang-corner glass" onClick={toggle}>
+        {lang === 'he' ? 'English' : 'עברית'}
+      </button>
+      <div className="choose-card panel">
+        <img src={brand.logo} alt="" />
+        <h1 className="choose-title">{t.chooseTitle}</h1>
+        <p className="choose-hint">{t.chooseHint}</p>
+        {!typing && names.length > 0 && (
+          <>
+            <label className="local-search">
+              <input placeholder={t.searchName} value={q} onChange={(e) => setQ(e.target.value)} />
+            </label>
+            <div className="panel feed choose-list">
+              {shown.map((u) => (
+                <button type="button" key={u.uid} className="feed-item choose-row" disabled={busy} onClick={() => pick(u.displayName, u.uid)}>
+                  <Avatar user={u} size={34} />
+                  <span className="who literal">{u.displayName}</span>
+                  <small className="choose-me">{t.thisIsMe}</small>
                 </button>
-              )}
-            </form>
-          )}
-          {err && <p className="error">{err}</p>}
-        </div>
+              ))}
+            </div>
+            <button type="button" className="link-btn" onClick={() => setTyping(true)}>
+              {t.notOnList}
+            </button>
+          </>
+        )}
+        {(typing || names.length === 0) && (
+          <form
+            className="choose-form content-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              pick(name);
+            }}
+          >
+            <label>
+              {t.yourName}
+              <input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            </label>
+            <button className="primary" disabled={!name.trim() || busy}>
+              {t.continueBtn}
+            </button>
+            {names.length > 0 && (
+              <button type="button" className="link-btn" onClick={() => setTyping(false)}>
+                {t.back}
+              </button>
+            )}
+          </form>
+        )}
+        {err && <p className="error">{err}</p>}
       </div>
     </div>
   );

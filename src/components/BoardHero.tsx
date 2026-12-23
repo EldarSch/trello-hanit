@@ -6,6 +6,7 @@ import { brand } from '../brand';
 import type { Board } from '../types';
 import Icon from './Icon';
 import { attachSeascape } from '../scene/seascape';
+import { maybePlayBoardOpening } from '../scene/openingPolicy';
 
 /**
  * The board's banner: the moving sea and ship, the unit's name, the board name (tap to switch
@@ -31,7 +32,12 @@ export default function BoardHero({
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     attachSeascape(ref.current, true);
-    return () => attachSeascape(null);
+    // the opening (storm, then the ship sails into this banner): first entry of the day
+    const h = window.setTimeout(maybePlayBoardOpening, 60);
+    return () => {
+      clearTimeout(h);
+      attachSeascape(null);
+    };
   }, []);
   return (
     <section className="hero" ref={ref}>

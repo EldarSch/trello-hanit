@@ -1,155 +1,92 @@
-import { brand } from '../brand';
 import { useMemo, useState } from 'react';
+import { brand } from '../brand';
 import { useI18n } from '../i18n';
-import { dueGroup, useWs } from '../hooks';
-import { removeMember, restoreMember, setAdmin, setUserDepartment, useRemoved } from '../data';
-import { ask } from '../dialogs';
+import { isDoneList, useWs } from '../hooks';
+import { restoreMember, useRemoved } from '../data';
 import { teamList } from '../team';
+import { go } from '../router';
 import Avatar from '../components/Avatar';
-import TaskRow from '../components/TaskRow';
+import Icon from '../components/Icon';
+import PageFrame, { Empty, LocalSearch, Num } from '../components/PageFrame';
 
+/** The team: search, one tile per person (tap for their tasks). Admins also see people who were removed. */
 export default function Team() {
   const { t } = useI18n();
-  const { cards, lists, users, team, isAdmin, deptById, user, boards } = useWs();
+  const { cards, lists, users, team, isAdmin, deptById } = useWs();
   const removed = useRemoved(isAdmin);
-  const [open, setOpen] = useState<string | null>(null);
+  const [q, setQ] = useState('');
 
   const people = useMemo(
     () =>
-      teamList(users).map((u) => {
-        const mine = cards.filter((c) => c.memberIds?.includes(u.uid));
-        const active = mine.filter((c) => dueGroup(c, lists[c.listId]?.title) !== 'done');
-        return {
-          id: u.uid,
-          user: u,
-          active,
-          overdue: active.filter((c) => dueGroup(c, lists[c.listId]?.title) === 'overdue').length,
-        };
-      }),
+      teamList(users)
+        .map((u) => {
+          const mine = cards.filter((c) => c.memberIds?.includes(u.uid));
+          const open = mine.filter((c) => !c.completed && !isDoneList(lists[c.listId]?.title));
+          const late = open.filter((c) => c.dueDate && c.dueDate < Date.now()).length;
+          return { u, open: open.length, late };
+        })
+        .sort((a, b) => b.open - a.open || a.u.displayName.localeCompare(b.u.displayName, 'he')),
     [cards, lists, users],
   );
-
-  // One section per department, then everybody without one
-  const groups = [
-    ...(brand.features.departments ? team.departments : []).map((d) => ({ id: d.id, name: d.name, color: d.color })),
-    { id: '', name: brand.features.departments ? t.noDepartment : '', color: '' },
-  ]
-    .map((g) => ({
-      ...g,
-      people: people
-        .filter((p) => (g.id ? p.user.departmentId === g.id : !p.user.departmentId || !deptById[p.user.departmentId]))
-        .sort((a, b) => b.active.length - a.active.length || a.user.displayName.localeCompare(b.user.displayName, 'he')),
-    }))
-    .filter((g) => g.people.length > 0);
+  const shown = people.filter((p) => p.u.displayName.toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
-    <main className="page">
-      <div className="page-bar">
-        <h2 className="page-title">{t.navTeam}</h2>
-        <span className="pill">{people.length}</span>
-      </div>
-      {isAdmin && brand.features.departments && <p className="muted small admin-hint">{t.adminHint}</p>}
-      {groups.map((g) => (
-        <section key={g.id || 'none'} className="team-group">
-          {g.name && (
-          <h3 className="team-group-title">
-            {g.color && <span className="dept-dot" style={{ background: g.color }} />}
-            {g.name}
-            <span className="pill">{g.people.length}</span>
-          </h3>
-          )}
-          <div className="team-grid">
-            {g.people.map((p) => (
-              <section
-                key={p.id}
-                className={'panel person' + (open === p.id ? ' open' : '') + (g.color ? ' has-dept' : '')}
-                style={g.color ? { ['--dept' as string]: g.color } : undefined}
-              >
-                <button className="person-head" onClick={() => setOpen(open === p.id ? null : p.id)}>
-                  <Avatar user={p.user} size={44} />
-                  <span className="person-main">
-                    <b>
-                      {p.user.displayName}
-                      {team.admins.includes(p.id) && <span className="admin-tag">{t.admin}</span>}
-                    </b>
-                    {p.user.placeholder && <span className="muted small">{t.notSignedInYet}</span>}
+    <PageFrame
+      name="team"
+      title={
+        <>
+          {t.navTeam} <Num n={people.length} />
+        </>
+      }
+    >
+      <LocalSearch value={q} onChange={setQ} label={t.searchTeam} />
+      {shown.length ? (
+        <div className="grid-team">
+          {shown.map(({ u, open, late }) => {
+            const dept = brand.features.departments && u.departmentId ? deptById[u.departmentId] : undefined;
+            return (
+              <button type="button" key={u.uid} className="person panel" onClick={() => go('/my/' + u.uid)}>
+                <Avatar user={u} size={44} />
+                <span className="who">
+                  <span className="literal">
+                    {u.displayName}
+                    {team.admins.includes(u.uid) && <span className="admin-tag">{t.admin}</span>}
                   </span>
-                  <span className="person-stats">
-                    <span className="count-badge">{p.active.length}</span>
-                    {p.overdue > 0 && <span className="count-badge overdue">{p.overdue}</span>}
-                  </span>
-                </button>
-                {open === p.id && (
-                  <>
-                    {isAdmin && (
-                      <div className="person-admin">
-                        {brand.features.departments && (
-                        <select
-                          value={p.user.departmentId ?? ''}
-                          onChange={(e) => setUserDepartment(p.id, e.target.value || null)}
-                          aria-label={t.department}
-                        >
-                          <option value="">{t.noDepartment}</option>
-                          {team.departments.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.name}
-                            </option>
-                          ))}
-                        </select>
-                        )}
-                        {!p.user.placeholder && (
-                          <label className="row">
-                            <input
-                              type="checkbox"
-                              checked={team.admins.includes(p.id)}
-                              disabled={p.id === user?.uid}
-                              onChange={(e) => setAdmin(p.id, e.target.checked)}
-                            />
-                            {t.admin}
-                          </label>
-                        )}
-                        {p.id !== user?.uid && (
-                          <button
-                            className="btn danger small"
-                            onClick={() =>
-                              ask(t.confirmRemoveMember.replace('{name}', p.user.displayName)) &&
-                              removeMember(p.id, p.user.displayName, (boards ?? []).map((b) => b.id))
-                            }
-                          >
-                            {t.removeMember}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    <div className="task-list">
-                      {p.active.length === 0 ? <p className="muted small">—</p> : p.active.map((c) => <TaskRow key={c.id} card={c} />)}
-                    </div>
-                  </>
-                )}
-              </section>
-            ))}
-          </div>
-        </section>
-      ))}
+                  <small>
+                    {open} {t.openShort}
+                    {late > 0 && <span className="late-count"> · {late} {t.lateShort}</span>}
+                    {dept && <span> · {dept.name}</span>}
+                    {u.placeholder && <span> · {t.notSignedInYet}</span>}
+                  </small>
+                </span>
+                <Icon name="left" size={17} />
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <Empty icon="team" title={t.noResults} />
+      )}
       {isAdmin && removed.ids.length > 0 && (
-        <section className="team-group removed-group">
-          <h3 className="team-group-title">
-            {t.removedPeople}
-            <span className="pill">{removed.ids.length}</span>
-          </h3>
-          <p className="muted small">{t.removedHint}</p>
-          <div className="team-grid">
+        <section className="group section-gap">
+          <h2>
+            {t.removedPeople} <Num n={removed.ids.length} />
+          </h2>
+          <p className="note">{t.removedHint}</p>
+          <div className="panel feed">
             {removed.ids.map((id) => (
-              <div key={id} className="panel person removed-row">
-                <span className="grow">{removed.names[id] || id.slice(0, 6)}</span>
-                <button className="btn small" onClick={() => restoreMember(id)}>
-                  {t.restoreMember}
+              <div key={id} className="feed-item">
+                <Avatar user={{ displayName: removed.names[id] || '?' }} uid={id} size={40} />
+                <span className="who literal">{removed.names[id] || id.slice(0, 6)}</span>
+                <button type="button" className="sub" onClick={() => restoreMember(id)}>
+                  <Icon name="undo" />
+                  <span>{t.restoreMember}</span>
                 </button>
               </div>
             ))}
           </div>
         </section>
       )}
-    </main>
+    </PageFrame>
   );
 }

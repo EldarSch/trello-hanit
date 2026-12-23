@@ -379,8 +379,8 @@ export async function sendNotification(toUid: string, n: Omit<AppNotification, '
   commit();
 }
 
-export async function markNotificationsRead(_userId: string, ids: string[]) {
-  ids.forEach((id) => db.notifications?.[id] && (db.notifications[id].read = true));
+export async function markNotificationsRead(_userId: string, ids: string[], read = true) {
+  ids.forEach((id) => db.notifications?.[id] && (db.notifications[id].read = read));
   commit();
 }
 

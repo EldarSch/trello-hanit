@@ -5,6 +5,7 @@ import { openCard } from '../router';
 import { useWs } from '../hooks';
 import Avatar from '../components/Avatar';
 import Icon, { type IconName } from '../components/Icon';
+import PageFrame, { Empty } from '../components/PageFrame';
 
 const ICON: Record<Activity['type'], IconName> = {
   created: 'plus',
@@ -65,11 +66,12 @@ export default function ActivityPage() {
   };
 
   return (
-    <main className="page">
-      <div className="page-bar">
-        <h2 className="page-title">{t.navActivity}</h2>
-        {people.length > 1 && (
-          <select className="glass-btn" value={who} onChange={(e) => setWho(e.target.value)} aria-label={t.filterByPerson}>
+    <PageFrame
+      name="activity"
+      title={t.navActivity}
+      actions={
+        people.length > 1 && (
+          <select className="glass dept-filter" value={who} onChange={(e) => setWho(e.target.value)} aria-label={t.filterByPerson}>
             <option value="">{t.everyone}</option>
             {people.map(([id, name]) => (
               <option key={id} value={id}>
@@ -77,52 +79,51 @@ export default function ActivityPage() {
               </option>
             ))}
           </select>
-        )}
-      </div>
+        )
+      }
+    >
       {items === null ? (
-        <p className="muted">{t.loading}</p>
+        <p className="note">{t.loading}</p>
       ) : shown.length === 0 ? (
-        <section className="panel">
-          <p className="muted">{t.noActivity}</p>
-        </section>
+        <Empty icon="pulse" title={t.noActivity} />
       ) : (
         groups.map((g) => (
-          <section key={g.key} className="activity-day">
-            <h3 className="activity-day-title">{g.label}</h3>
-            <div className="panel activity-list">
+          <section key={g.key} className="group">
+            <h2 className="day-title">{g.label}</h2>
+            <div className="panel feed">
               {g.items.map((a) => {
-                const clickable = a.type !== 'deleted' && a.cardId;
+                const clickable = a.type !== 'deleted' && !!a.cardId;
+                const Tag = clickable ? 'button' : 'div';
                 return (
-                  <button
+                  <Tag
                     key={a.id}
-                    className={'activity-row type-' + a.type}
-                    disabled={!clickable}
-                    onClick={() => clickable && openCard(a.boardId!, a.cardId!)}
+                    type={clickable ? 'button' : undefined}
+                    className={'feed-item type-' + a.type}
+                    onClick={clickable ? () => openCard(a.boardId!, a.cardId!) : undefined}
                   >
-                    <span className="activity-avatar">
-                      <Avatar user={users[a.actorId] ?? { displayName: a.actorName, photoURL: null }} size={34} />
-                      <span className="activity-badge">
-                        <Icon name={ICON[a.type]} size={12} stroke={3} />
+                    <span className="type-badge">
+                      <Avatar user={users[a.actorId] ?? { displayName: a.actorName }} uid={a.actorId} size={40} />
+                      <span className="badge-icon">
+                        <Icon name={ICON[a.type]} size={13} stroke={3} />
                       </span>
                     </span>
-                    <span className="activity-text">
-                      <span>
+                    <span className="who">
+                      <span className="literal">
                         <b>{users[a.actorId]?.displayName || a.actorName}</b> {describe(a)} <b dir="auto">{a.cardTitle}</b>
                       </span>
-                      {detail(a) && (
-                        <span className="activity-detail" dir="auto">
-                          {detail(a)}
-                        </span>
-                      )}
+                      <small>
+                        {detail(a) && <span dir="auto">{detail(a)} · </span>}
+                        {time(a.createdAt)}
+                      </small>
                     </span>
-                    <span className="activity-time">{time(a.createdAt)}</span>
-                  </button>
+                    {clickable && <Icon name="left" size={17} />}
+                  </Tag>
                 );
               })}
             </div>
           </section>
         ))
       )}
-    </main>
+    </PageFrame>
   );
 }

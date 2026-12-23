@@ -1,49 +1,84 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
-import { dueGroup, useWs, type DueGroup } from '../hooks';
+import { dueGroup, useWs } from '../hooks';
+import type { BoardCard } from '../types';
 import TaskRow from '../components/TaskRow';
+import PageFrame, { Empty, Num, Tabs } from '../components/PageFrame';
+import PersonAdmin from '../components/PersonAdmin';
 
-const ORDER: DueGroup[] = ['overdue', 'soon', 'later', 'none', 'done'];
+export type Bucket = 'late' | 'today' | 'next' | 'done';
+type Filter = '' | 'open' | 'late' | 'done';
 
-export default function MyTasks() {
+const startOfDay = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+/** Late / today / later / done, by calendar day (the design's groups). */
+export function bucketOf(c: BoardCard, listTitle?: string): Bucket {
+  if (dueGroup(c, listTitle) === 'done') return 'done';
+  if (!c.dueDate) return 'next';
+  // we keep times: a task whose time has passed is late, even earlier today
+  if (c.dueDate < Date.now()) return 'late';
+  if (c.dueDate < startOfDay() + 864e5) return 'today';
+  return 'next';
+}
+
+let wantedFilter: Filter = '';
+/** Open "My tasks" on a given tab (from the profile numbers). */
+export const showMyTasks = (f: Filter) => (wantedFilter = f);
+
+export default function MyTasks({ uid }: { uid?: string }) {
   const { t } = useI18n();
-  const { myCards, lists } = useWs();
-  const [showDone, setShowDone] = useState(false);
-  const label: Record<DueGroup, string> = {
-    overdue: t.groupOverdue,
-    soon: t.groupSoon,
-    later: t.groupLater,
-    none: t.groupNoDate,
-    done: t.groupDone,
-  };
-  const groups = Object.fromEntries(ORDER.map((g) => [g, [] as typeof myCards]));
-  myCards.forEach((c) => groups[dueGroup(c, lists[c.listId]?.title)].push(c));
-  ORDER.forEach((g) => groups[g].sort((a, b) => (a.dueDate ?? Infinity) - (b.dueDate ?? Infinity)));
+  const { cards, lists, user, users } = useWs();
+  const who = uid && uid !== user?.uid ? uid : undefined;
+  const [filter, setFilter] = useState<Filter>(() => {
+    const f = wantedFilter;
+    wantedFilter = '';
+    return f;
+  });
+  useEffect(() => setFilter(''), [who]);
+  const person = who ? users[who] : undefined;
+  const mine = cards
+    .filter((c) => c.memberIds?.includes(who ?? user?.uid ?? '-'))
+    .sort((a, b) => (a.dueDate ?? Infinity) - (b.dueDate ?? Infinity));
+  const names: Record<Bucket, string> = { late: t.groupOverdue, today: t.today, next: t.later, done: t.groupDone };
+  const groups = (['late', 'today', 'next', 'done'] as Bucket[]).map((b) => ({
+    id: b,
+    cards: mine.filter((c) => bucketOf(c, lists[c.listId]?.title) === b),
+  }));
+  const shown = groups.filter(
+    (g) =>
+      g.cards.length > 0 &&
+      !(filter === 'done' && g.id !== 'done') &&
+      !(filter === 'open' && g.id === 'done') &&
+      !(filter === 'late' && g.id !== 'late'),
+  );
 
   return (
-    <main className="page">
-      <div className="page-bar">
-        <h2 className="page-title">{t.navMy}</h2>
-        <span className="pill">{myCards.length - groups.done.length} {t.openTasks}</span>
-      </div>
-      {myCards.length === 0 && <div className="panel empty">{t.noTasks}</div>}
-      {ORDER.map((g) =>
-        groups[g].length === 0 ? null : (
-          <section key={g} className={'panel group-' + g}>
-            <button className="panel-head" onClick={() => g === 'done' && setShowDone((v) => !v)}>
-              <span className={'count-badge ' + g}>{groups[g].length}</span>
-              <h3>{label[g]}</h3>
-            </button>
-            {(g !== 'done' || showDone) && (
-              <div className="task-list">
-                {groups[g].map((c) => (
-                  <TaskRow key={c.id} card={c} />
-                ))}
-              </div>
-            )}
-          </section>
-        ),
-      )}
-    </main>
+    <PageFrame name="my" back={!!who} title={who ? t.tasksOf.replace('{name}', person?.displayName ?? '') : t.navMy}>
+      {who && <PersonAdmin uid={who} />}
+      <Tabs
+        value={filter}
+        onChange={setFilter}
+        items={[
+          ['', t.all],
+          ['open', t.openTab],
+          ['late', t.groupOverdue],
+          ['done', t.groupDone],
+        ]}
+      />
+      {!who && mine.length > 0 && <p className="swipe-tip">{t.swipeTip}</p>}
+      {shown.map((g) => (
+        <section key={g.id} className={'group ' + g.id}>
+          <h2>
+            {names[g.id]} <Num n={g.cards.length} />
+          </h2>
+          <div className="tiles">
+            {g.cards.map((c) => (
+              <TaskRow key={c.boardId + c.id} card={c} swipe={!who} />
+            ))}
+          </div>
+        </section>
+      ))}
+      {shown.length === 0 && <Empty icon="tasks" title={t.noTasksToShow} />}
+    </PageFrame>
   );
 }

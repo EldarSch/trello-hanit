@@ -9,7 +9,18 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.png'],
       // Never answer Firebase's own pages (the Google sign-in helper under /__/) with the app.
-      workbox: { navigateFallbackDenylist: [/^\/__\//], importScripts: ['push-sw.js'] },
+      workbox: {
+        navigateFallbackDenylist: [/^\/__\//],
+        importScripts: ['push-sw.js'],
+        // the redesign's pictures, fonts and emblem videos: downloaded once, then kept on the phone
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.origin === self.location.origin && /\/(assets|v19)\/.+\.(webp|ttf|svg|mp4)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'hanit-art', expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 90 } },
+          },
+        ],
+      },
       manifest: {
         name: 'חנית - לוח משימות',
         short_name: 'חנית',
@@ -18,8 +29,8 @@ export default defineConfig({
         dir: 'rtl',
         display: 'standalone',
         start_url: '/',
-        background_color: '#0a1630',
-        theme_color: '#0a1630',
+        background_color: '#061323',
+        theme_color: '#061323',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
