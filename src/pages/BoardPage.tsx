@@ -312,7 +312,7 @@ export default function BoardPage({ boardId, openCardId }: { boardId: string; op
   return (
     <div className="board-page" style={{ ['--board-color' as string]: board.color || '#0b1a33' }}>
       <BoardHero board={board} copied={copied} onShare={share} onSettings={() => setSettings(true)} />
-      <div className="row toolbar">
+      <div className="row toolbar desktop">
         <button type="button" className="board-config" onClick={() => setSettings(true)}>
           <Icon name="boardPeople" />
           <span>{t.boardSettings}</span>
