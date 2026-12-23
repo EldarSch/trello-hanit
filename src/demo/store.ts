@@ -4,10 +4,36 @@
  */
 import type { AppNotification, AppUser, Board, Card, Comment, List, TeamConfig } from '../types';
 import { seed as baseSeed } from './seed';
+import { DEFAULT_DEPARTMENTS } from '../team';
 import { isTrelloExport, parseTrello } from '../trelloImport';
 
 // Optional real board for a private demo: src/demo/import.local.json (a Trello export; git-ignored).
-const local = Object.values(import.meta.glob('./*.local.json', { eager: true, import: 'default' }))[0];
+const localFiles = Object.values(import.meta.glob('./*.local.json', { eager: true, import: 'default' }));
+const local = localFiles.find(isTrelloExport);
+// Optional copy of the live team (src/demo/team.local.json, git-ignored; names and roles only, no emails).
+interface LiveMember { name: string; admin: boolean; trello?: string; me?: boolean; departmentId?: string }
+const liveTeam = (localFiles.find((f) => !!f && typeof f === 'object' && 'liveTeam' in f) as { liveTeam: LiveMember[] } | undefined)?.liveTeam;
+
+/** Replace the Trello sample people with the live team: everyone has signed in, same admins. */
+function applyLiveTeam(d: DB, trelloMembers: { id: string; fullName: string }[]) {
+  if (!liveTeam) return;
+  const map: Record<string, string | null> = {};
+  for (const m of trelloMembers) map['t-' + m.id] = null;
+  for (const id of Object.keys(d.users)) if (id !== 'me') delete d.users[id];
+  const admins = ['me'];
+  liveTeam.forEach((p, i) => {
+    const id = p.me ? 'me' : 'live-' + i;
+    const prev = d.users[id];
+    d.users[id] = { ...(prev ?? { email: '', photoURL: null }), uid: id, displayName: p.name, departmentId: p.departmentId, nameChosen: true } as AppUser;
+    if (p.admin && id !== 'me') admins.push(id);
+    const tm = p.trello && trelloMembers.find((m) => m.fullName === p.trello);
+    if (tm && !p.me) map['t-' + tm.id] = id;
+  });
+  const swap = (ids: string[]) => [...new Set(ids.map((x) => (x in map ? map[x] : x)).filter((x): x is string => !!x))];
+  for (const c of Object.values(d.cards)) if (c.memberIds) c.memberIds = swap(c.memberIds);
+  for (const b of Object.values(d.boards)) b.memberIds = [...new Set([...swap(b.memberIds), ...Object.keys(d.users)])];
+  d.config = { ...(d.config ?? { departments: DEFAULT_DEPARTMENTS }), admins };
+}
 
 function seed(): DB {
   const d = baseSeed();
@@ -18,7 +44,9 @@ function seed(): DB {
       for (const [id, v] of Object.entries(d[t])) if (!d.boards[v.boardId]) delete d[t][id];
     d.comments = {};
     for (const id of Object.keys(d.users)) if (id !== 'me') delete d.users[id];
-    importInto(d, parseTrello(local), 'me');
+    const parsed = parseTrello(local);
+    importInto(d, parsed, 'me');
+    applyLiveTeam(d, parsed.members);
   }
   sampleNotifications(d);
   return d;
@@ -36,7 +64,7 @@ export interface DB {
   config?: TeamConfig;
 }
 
-const KEY = local ? 'hanit-demo-trello-v19' : 'hanit-demo-v19';
+const KEY = local ? liveTeam ? 'hanit-demo-live-team-v1' : 'hanit-demo-trello-v19b' : 'hanit-demo-v19';
 
 function load(): DB {
   try {

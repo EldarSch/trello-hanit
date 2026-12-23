@@ -275,6 +275,8 @@ const he = {
   manageHint: "כאן אפשר להפוך חברים למנהלים, לשנות את השם שלהם או להסיר אותם מהצוות.",
   thisIsYou: "זה אתה",
   cantRemoveOwnAdmin: "אי אפשר להוריד לעצמך את הניהול",
+  adminNeedsSignIn: "אפשר להפוך למנהל רק מי שכבר נכנס לאפליקציה",
+  adminFailed: "השינוי לא נשמר. נסה שוב",
 };
 
 const en: typeof he = {
@@ -550,6 +552,8 @@ const en: typeof he = {
   manageHint: "Make teammates admins, rename them or remove them from the team.",
   thisIsYou: "That's you",
   cantRemoveOwnAdmin: "You can't remove your own admin role",
+  adminNeedsSignIn: "Only people who have signed in can become admins",
+  adminFailed: "The change wasn't saved. Try again",
 };
 
 export type Strings = typeof he;

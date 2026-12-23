@@ -15,10 +15,7 @@ import ImportTrello from '../components/ImportTrello';
 import BoardSettings from '../components/BoardSettings';
 import PageFrame, { Group, Num, Option } from '../components/PageFrame';
 import { showMyTasks } from './MyTasks';
-import { playBoardOpening } from '../scene/opening';
-import { demoRegularEntry } from '../scene/openingPolicy';
 
-const DEMO = import.meta.env.VITE_DEMO === 'true';
 
 /** "Profile" and "Settings" share one page with two tabs, like the design. */
 export default function Settings({ tab }: { tab: 'profile' | 'settings' }) {
@@ -117,41 +114,6 @@ export default function Settings({ tab }: { tab: 'profile' | 'settings' }) {
           {isAdmin && brand.features.departments && <DepartmentsEditor departments={team.departments} />}
         </div>
         <div>
-          {DEMO && (
-            <Group title={t.openingsTitle}>
-              <Option
-                icon="replay"
-                text={t.regularEntry}
-                onClick={() => {
-                  go('/');
-                  demoRegularEntry();
-                }}
-              />
-              <Option
-                icon="replay"
-                text={t.boardOpening}
-                onClick={() => {
-                  go('/');
-                  setTimeout(playBoardOpening, 400);
-                }}
-              />
-              {(['ship', 'emblem'] as const).map((kind) => (
-                <Option
-                  key={kind}
-                  icon="replay"
-                  text={kind === 'ship' ? t.loginShipOpening : t.loginOpening}
-                  onClick={() => {
-                    try {
-                      sessionStorage.setItem('hanit-replay-login', kind);
-                    } catch {
-                      /* ignore */
-                    }
-                    logout();
-                  }}
-                />
-              ))}
-            </Group>
-          )}
           <Group title={t.settingsData}>
             <Option icon="upload" text={t.importTrello} onClick={() => setImporting(true)} />
           </Group>

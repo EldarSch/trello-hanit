@@ -3,11 +3,9 @@ import { useAuth } from '../auth';
 import { brand } from '../brand';
 import { useI18n } from '../i18n';
 import { startLoginWatch } from '../scene/opening';
-import { demoRegularEntry, maybePlayLoginOpening, playSignInOpening } from '../scene/openingPolicy';
+import { maybePlayLoginOpening, playSignInOpening } from '../scene/openingPolicy';
 import { syncCrest } from '../scene/crest';
-import { go } from '../router';
 
-const DEMO = import.meta.env.VITE_DEMO === 'true';
 
 /** The design's sign-in screen: calm sea, the emblem, and one button (Google sign-in). */
 export default function Login() {
@@ -60,16 +58,6 @@ export default function Login() {
           </button>
           <p id="storage-note">{t.signInNote}</p>
           {err && <p className="login-error">{err}</p>}
-          {DEMO && (
-            <button type="button" className="link-btn replay-btn" onClick={() => playSignInOpening()}>
-              {t.replayOpening}
-            </button>
-          )}
-          {DEMO && (
-            <button type="button" className="link-btn replay-btn" onClick={() => (go('/'), demoRegularEntry())}>
-              {t.regularEntry}
-            </button>
-          )}
         </div>
       </section>
     </div>

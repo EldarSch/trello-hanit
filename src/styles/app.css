@@ -278,3 +278,6 @@ dialog.sheet .content p { margin: 0; }
 .admin-switch { width: auto; min-height: 40px; padding: 4px 10px; gap: 8px; border: 0; background: none; }
 .admin-switch:disabled { opacity: 0.55; }
 .manage-list .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manage-list .person-edit { flex-wrap: wrap; }
+.manage-list .person-edit .why { flex-basis: 100%; color: var(--coral, #ff8a7a); font-size: 13px; padding-inline-start: 52px; }
+.manage-list .admin-switch[aria-disabled="true"] { opacity: .5; }

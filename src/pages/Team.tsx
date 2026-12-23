@@ -17,6 +17,7 @@ export default function Team() {
   const { cards, lists, users, team, isAdmin, deptById, user, boards } = useWs();
   const [manage, setManage] = useState(false);
   const [renaming, setRenaming] = useState<{ uid: string; name: string } | null>(null);
+  const [why, setWhy] = useState<{ uid: string; text: string } | null>(null);
   const removed = useRemoved(isAdmin);
   const [q, setQ] = useState('');
 
@@ -64,16 +65,27 @@ export default function Team() {
                   <Avatar user={u} size={40} />
                   <span className="who">
                     <span className="literal">{u.displayName}</span>
-                    {me ? <small>{t.thisIsYou}</small> : u.placeholder ? <small>{t.notSignedInYet}</small> : null}
+                    {me ? (
+                      <small>{t.thisIsYou}</small>
+                    ) : u.placeholder ? (
+                      <small>{t.notSignedInYet}</small>
+                    ) : null}
                   </span>
                   <button
                     type="button"
                     className="option admin-switch"
                     role="switch"
                     aria-checked={admin}
-                    disabled={me || !!u.placeholder}
-                    title={me ? t.cantRemoveOwnAdmin : u.placeholder ? t.notSignedInYet : t.admin}
-                    onClick={() => setAdmin(u.uid, !admin)}
+                    aria-disabled={me || !!u.placeholder}
+                    title={me ? t.cantRemoveOwnAdmin : u.placeholder ? t.adminNeedsSignIn : t.admin}
+                    onClick={() => {
+                      if (me || u.placeholder) {
+                        setWhy({ uid: u.uid, text: me ? t.cantRemoveOwnAdmin : t.adminNeedsSignIn });
+                        return;
+                      }
+                      setWhy(null);
+                      setAdmin(u.uid, !admin).catch(() => setWhy({ uid: u.uid, text: t.adminFailed }));
+                    }}
                   >
                     <span>{t.admin}</span>
                     <i className="switch" />
@@ -95,6 +107,7 @@ export default function Team() {
                       <Icon name="close" />
                     </button>
                   )}
+                  {why?.uid === u.uid && <small className="why" role="status">{why.text}</small>}
                 </div>
               );
             })}
