@@ -329,7 +329,7 @@ function build(){
       frame(g,scene,t,w,h,target);
       raf=requestAnimationFrame(tick);
     }
-    overlay.oncancel=e=>{e.preventDefault();finish()};
+    overlay.oncancel=e=>{e.preventDefault();finish()};overlay.onclick=()=>finish();
     overlay.onkeydown=e=>e.stopPropagation();
     document.addEventListener('visibilitychange',finish);
     still.addEventListener('change',finish);
@@ -447,7 +447,7 @@ function build(){
     }
     const limit=setTimeout(finish,4250);
     resize();window.addEventListener('resize',resize);
-    overlay.oncancel=e=>{e.preventDefault();finish()};
+    overlay.oncancel=e=>{e.preventDefault();finish()};overlay.onclick=()=>finish();
     overlay.onkeydown=e=>e.stopPropagation();
     document.addEventListener('visibilitychange',finish);
     still.addEventListener('change',finish);
@@ -506,7 +506,7 @@ function build(){
       body.style.setProperty('--ship-titles',String(smooth(1.75,2.3,t)));
       raf=requestAnimationFrame(tick);
     }
-    overlay.oncancel=e=>{e.preventDefault();finish()};
+    overlay.oncancel=e=>{e.preventDefault();finish()};overlay.onclick=()=>finish();
     overlay.onkeydown=e=>e.stopPropagation();
     document.addEventListener('visibilitychange',finish);
     limit=setTimeout(finish,1400);

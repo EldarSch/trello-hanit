@@ -1,7 +1,4 @@
-/**
- * When the opening animation plays. Eldar's choice: once a day, on the first entry of the day
- * (the design replayed it every hour). Change ONCE_PER here to adjust.
- */
+/** When the opening animation plays (see due() below). */
 import { playBoardOpening, playLoginOpening, playLoginShipOpening, reducedMotion } from './opening';
 
 /** Which opening the sign-in screen shows: 'ship' (storm, then the ship; Eldar's mockup ask) or 'emblem' (the design's original). */
@@ -9,29 +6,25 @@ export const LOGIN_OPENING: 'ship' | 'emblem' = 'ship';
 export const playSignInOpening = (kind: 'ship' | 'emblem' = LOGIN_OPENING) =>
   kind === 'ship' ? playLoginShipOpening() : playLoginOpening();
 
-/** How often the opening may play, in hours (24 = once a day). */
-export const ONCE_PER_HOURS = 24;
-
-const KEY = 'hanit-opening-last';
-const today = () => new Date().toDateString();
+/**
+ * Eldar's rule: the opening plays each time the app is opened fresh (it was closed),
+ * not when coming back to an app that stayed open in the background.
+ * Opening the app from a phone notification (straight to a task) skips it.
+ */
+let played = false;
+const openedOnCard = typeof location !== 'undefined' && /\/c\//.test(location.hash);
 
 function due() {
-  if (reducedMotion() || document.hidden) return false;
+  if (played || openedOnCard || reducedMotion() || document.hidden) return false;
   try {
-    const last = localStorage.getItem(KEY);
-    if (!last) return true;
-    if (ONCE_PER_HOURS >= 24) return !last.startsWith(today() + '|');
-    return Date.now() - Number(last.split('|')[1]) >= ONCE_PER_HOURS * 3600e3;
-  } catch {
-    return false;
-  }
-}
-function mark() {
-  try {
-    localStorage.setItem(KEY, today() + '|' + Date.now());
+    if (localStorage.getItem('hanit-no-opening') === '1') return false; // automatic tests only
   } catch {
     /* private mode */
   }
+  return true;
+}
+function mark() {
+  played = true;
 }
 
 /** Storm, then the ship sails into the board banner. */
@@ -44,7 +37,7 @@ export function maybePlayBoardOpening() {
   return true;
 }
 
-/** The emblem rising on the sign-in screen (counts as today's opening). */
+/** The emblem rising on the sign-in screen (counts as this launch's opening). */
 export function maybePlayLoginOpening() {
   if (!due()) return false;
   mark();
@@ -54,8 +47,8 @@ export function maybePlayLoginOpening() {
 
 /** Preview only: act like a signed-in person opening the app for the first time today. */
 export function demoRegularEntry() {
+  played = false;
   try {
-    localStorage.removeItem(KEY);
     localStorage.removeItem('hanit-welcome-day');
   } catch {
     /* ignore */
