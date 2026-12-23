@@ -5,11 +5,14 @@ import { removeMember, setAdmin, setUserDepartment } from '../data';
 import { ask } from '../dialogs';
 import { goBack } from '../router';
 import Avatar from './Avatar';
+import { useState } from 'react';
+import RenameSheet from './RenameSheet';
 
 /** A teammate's card on their tasks page; admins also get the admin switch and "remove from team". */
 export default function PersonAdmin({ uid }: { uid: string }) {
   const { t } = useI18n();
   const { users, team, isAdmin, user, boards, cards, lists } = useWs();
+  const [renaming, setRenaming] = useState(false);
   const p = users[uid];
   if (!p) return null;
   const open = cards.filter((c) => c.memberIds?.includes(uid) && !c.completed && !isDoneList(lists[c.listId]?.title)).length;
@@ -55,6 +58,9 @@ export default function PersonAdmin({ uid }: { uid: string }) {
               {t.admin}
             </label>
           )}
+          <button type="button" className="sub" onClick={() => setRenaming(true)}>
+            {t.renameMember}
+          </button>
           {uid !== user?.uid && (
             <button
               type="button"
@@ -70,6 +76,7 @@ export default function PersonAdmin({ uid }: { uid: string }) {
           )}
         </div>
       )}
+      {renaming && <RenameSheet uid={uid} name={p.displayName} onClose={() => setRenaming(false)} />}
     </section>
   );
 }

@@ -272,3 +272,9 @@ dialog.sheet .content p { margin: 0; }
 .login-screen .identity { background: none; padding: 0; }
 .login-screen .replay-btn { margin-top: 10px; color: #9fe9f0; font-size: 14px; }
 .ship-intro .login-screen .identity > :not(.login-crest), .ship-intro .login-screen .action { opacity: var(--ship-titles, 0); }
+.manage-list .person-edit { gap: 6px; }
+.manage-list .who { flex: 1; min-width: 0; }
+.manage-list .who .literal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-switch { width: auto; min-height: 40px; padding: 4px 10px; gap: 8px; border: 0; background: none; }
+.admin-switch:disabled { opacity: 0.55; }
+.manage-list .who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

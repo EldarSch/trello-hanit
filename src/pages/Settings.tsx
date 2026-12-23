@@ -94,6 +94,7 @@ export default function Settings({ tab }: { tab: 'profile' | 'settings' }) {
       <LightControls />
       <div className="settings-grid">
         <div>
+          {pushConfigured && <PushSettings />}
           <Group title={t.myBoard}>
             {main && <Option icon="boardPeople" text={t.boardSettings} info={main.title} onClick={() => setBoardSettings(true)} />}
             <label className="option select-option">
@@ -116,7 +117,6 @@ export default function Settings({ tab }: { tab: 'profile' | 'settings' }) {
           {isAdmin && brand.features.departments && <DepartmentsEditor departments={team.departments} />}
         </div>
         <div>
-          {pushConfigured && <PushSettings />}
           {DEMO && (
             <Group title={t.openingsTitle}>
               <Option

@@ -268,6 +268,13 @@ const he = {
   reminderLate: "תזכורת: עבר תאריך היעד של",
   reminderSoon: "תזכורת: מתקרב תאריך היעד של",
   regularEntry: "▶ הדמיית כניסה רגילה (משתמש מחובר)",
+  renameMember: "שינוי שם",
+  displayName: "השם שיופיע באפליקציה",
+  manageTeam: "ניהול הצוות",
+  doneManaging: "סיום",
+  manageHint: "כאן אפשר להפוך חברים למנהלים, לשנות את השם שלהם או להסיר אותם מהצוות.",
+  thisIsYou: "זה אתה",
+  cantRemoveOwnAdmin: "אי אפשר להוריד לעצמך את הניהול",
 };
 
 const en: typeof he = {
@@ -536,6 +543,13 @@ const en: typeof he = {
   reminderLate: "Reminder: past due:",
   reminderSoon: "Reminder: due soon:",
   regularEntry: "▶ Regular entry (already signed in)",
+  renameMember: "Rename",
+  displayName: "Name shown in the app",
+  manageTeam: "Manage team",
+  doneManaging: "Done",
+  manageHint: "Make teammates admins, rename them or remove them from the team.",
+  thisIsYou: "That's you",
+  cantRemoveOwnAdmin: "You can't remove your own admin role",
 };
 
 export type Strings = typeof he;

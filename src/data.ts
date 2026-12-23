@@ -204,6 +204,9 @@ export async function removeMember(uid: string, name: string, boardIds: string[]
 /** Admin: let a removed person back in (they write their name again on next sign-in). */
 export const restoreMember = (uid: string) => setDoc(doc(db, 'config', 'removed'), { uids: arrayRemove(uid) }, { merge: true });
 
+/** Admins can fix how a teammate's name is shown. */
+export const renameUser = (uid: string, displayName: string) => updateDoc(doc(db, 'users', uid), { displayName: displayName.trim().slice(0, 60) });
+
 export const setUserDepartment = (uid: string, departmentId: string | null) =>
   updateDoc(doc(db, 'users', uid), { departmentId });
 

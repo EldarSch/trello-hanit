@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { brand } from '../brand';
 import { useI18n } from '../i18n';
 import { isDoneList, useWs } from '../hooks';
-import { restoreMember, useRemoved } from '../data';
+import { removeMember, restoreMember, setAdmin, useRemoved } from '../data';
+import { ask } from '../dialogs';
+import RenameSheet from '../components/RenameSheet';
 import { teamList } from '../team';
 import { go } from '../router';
 import Avatar from '../components/Avatar';
@@ -12,7 +14,9 @@ import PageFrame, { Empty, LocalSearch, Num } from '../components/PageFrame';
 /** The team: search, one tile per person (tap for their tasks). Admins also see people who were removed. */
 export default function Team() {
   const { t } = useI18n();
-  const { cards, lists, users, team, isAdmin, deptById } = useWs();
+  const { cards, lists, users, team, isAdmin, deptById, user, boards } = useWs();
+  const [manage, setManage] = useState(false);
+  const [renaming, setRenaming] = useState<{ uid: string; name: string } | null>(null);
   const removed = useRemoved(isAdmin);
   const [q, setQ] = useState('');
 
@@ -33,6 +37,14 @@ export default function Team() {
   return (
     <PageFrame
       name="team"
+      actions={
+        isAdmin && (
+          <button type="button" className={'glass' + (manage ? ' select' : '')} aria-pressed={manage} onClick={() => setManage((m) => !m)}>
+            <Icon name={manage ? 'check' : 'boardPeople'} />
+            <span>{manage ? t.doneManaging : t.manageTeam}</span>
+          </button>
+        )
+      }
       title={
         <>
           {t.navTeam} <Num n={people.length} />
@@ -40,7 +52,56 @@ export default function Team() {
       }
     >
       <LocalSearch value={q} onChange={setQ} label={t.searchTeam} />
-      {shown.length ? (
+      {manage && shown.length > 0 && (
+        <>
+          <p className="note">{t.manageHint}</p>
+          <div className="panel feed manage-list">
+            {shown.map(({ u }) => {
+              const admin = team.admins.includes(u.uid);
+              const me = u.uid === user?.uid;
+              return (
+                <div key={u.uid} className="feed-item person-edit">
+                  <Avatar user={u} size={40} />
+                  <span className="who">
+                    <span className="literal">{u.displayName}</span>
+                    {me ? <small>{t.thisIsYou}</small> : u.placeholder ? <small>{t.notSignedInYet}</small> : null}
+                  </span>
+                  <button
+                    type="button"
+                    className="option admin-switch"
+                    role="switch"
+                    aria-checked={admin}
+                    disabled={me || !!u.placeholder}
+                    title={me ? t.cantRemoveOwnAdmin : u.placeholder ? t.notSignedInYet : t.admin}
+                    onClick={() => setAdmin(u.uid, !admin)}
+                  >
+                    <span>{t.admin}</span>
+                    <i className="switch" />
+                  </button>
+                  <button type="button" className="square" aria-label={t.renameMember} title={t.renameMember} onClick={() => setRenaming({ uid: u.uid, name: u.displayName })}>
+                    <Icon name="pen" />
+                  </button>
+                  {!me && (
+                    <button
+                      type="button"
+                      className="square danger"
+                      aria-label={t.removeMember}
+                      title={t.removeMember}
+                      onClick={() =>
+                        ask(t.confirmRemoveMember.replace('{name}', u.displayName)) &&
+                        removeMember(u.uid, u.displayName, (boards ?? []).map((b) => b.id))
+                      }
+                    >
+                      <Icon name="close" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {manage ? null : shown.length ? (
         <div className="grid-team">
           {shown.map(({ u, open, late }) => {
             const dept = brand.features.departments && u.departmentId ? deptById[u.departmentId] : undefined;
@@ -67,6 +128,7 @@ export default function Team() {
       ) : (
         <Empty icon="team" title={t.noResults} />
       )}
+      {renaming && <RenameSheet uid={renaming.uid} name={renaming.name} onClose={() => setRenaming(null)} />}
       {isAdmin && removed.ids.length > 0 && (
         <section className="group section-gap">
           <h2>

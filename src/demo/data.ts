@@ -133,6 +133,11 @@ export async function restoreMember(uid: string) {
   commit();
 }
 
+export async function renameUser(uid: string, displayName: string) {
+  db.users[uid] = { ...db.users[uid], displayName: displayName.trim().slice(0, 60) };
+  commit();
+}
+
 export async function setUserDepartment(uid: string, departmentId: string | null) {
   db.users[uid] = { ...db.users[uid], departmentId };
   commit();
