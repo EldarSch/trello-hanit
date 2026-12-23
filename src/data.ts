@@ -593,6 +593,19 @@ export async function sendNotification(toUid: string, n: Omit<AppNotification, '
   );
 }
 
+/** A reminder (late / due soon) as a regular notification, made once per task and due date, so it can be read or unread like the rest. */
+export async function ensureReminder(userId: string, card: { boardId: string; id: string; title: string; dueDate: number | null }, boardTitle: string) {
+  if (!card.dueDate) return;
+  const ref = doc(db, 'users', userId, 'notifications', `rem_${card.boardId}_${card.id}_${card.dueDate}`);
+  await runTransaction(db, async (tx) => {
+    if ((await tx.get(ref)).exists()) return;
+    tx.set(ref, {
+      type: 'reminder', boardId: card.boardId, cardId: card.id, cardTitle: card.title.slice(0, 200), boardTitle,
+      fromName: '', dueDate: card.dueDate, read: false, createdAt: Date.now(),
+    });
+  });
+}
+
 export async function markNotificationsRead(userId: string, ids: string[], read = true) {
   for (let i = 0; i < ids.length; i += 400) {
     const b = writeBatch(db);

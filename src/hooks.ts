@@ -3,7 +3,7 @@ import { useAuth } from './auth';
 import { brand } from './brand';
 import { refreshPush, syncReminders } from './push';
 import { setActor } from './activity';
-import { ensureTeamConfig, rollRepeat, useAllCards, useAllLists, useBoards, useNotifications, useTeamConfig, useUsers } from './data';
+import { ensureReminder, ensureTeamConfig, rollRepeat, useAllCards, useAllLists, useBoards, useNotifications, useTeamConfig, useUsers } from './data';
 import type { Board, BoardCard } from './types';
 import { dueRepeats } from './repeat';
 
@@ -119,9 +119,21 @@ export function useWorkspace() {
         .sort((a, b) => (a.dueDate ?? 0) - (b.dueDate ?? 0)),
     [myCards, lists],
   );
+  // Late / due-soon tasks become regular notifications (read / unread like the rest)
+  const made = useRef(new Set<string>());
+  useEffect(() => {
+    if (!uid) return;
+    const have = new Set(notifications.map((n) => n.id));
+    reminders.forEach((c) => {
+      const id = `rem_${c.boardId}_${c.id}_${c.dueDate}`;
+      if (have.has(id) || made.current.has(id)) return;
+      made.current.add(id);
+      ensureReminder(uid, c, boardById[c.boardId]?.title ?? '').catch((e) => console.warn('reminder failed', e));
+    });
+  }, [uid, reminders, notifications, boardById]);
   const unread = notifications.filter((n) => !n.read).length;
   return {
-    user, boards, boardById, cards, lists, myCards, notifications, reminders, badge: unread + reminders.length,
+    user, boards, boardById, cards, lists, myCards, notifications, reminders, badge: unread,
     users, team, me, isAdmin, myName, deptById,
   };
 }

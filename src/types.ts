@@ -118,11 +118,13 @@ export interface Comment {
 
 export interface AppNotification {
   id: string;
-  type: 'assigned' | 'comment';
+  /** 'reminder' = one of my tasks is late or due within a day (made by the app itself) */
+  type: 'assigned' | 'comment' | 'reminder';
   boardId: string;
   cardId: string;
   cardTitle: string;
   boardTitle: string;
+  dueDate?: number;
   fromName: string;
   text?: string;
   createdAt: number; // ms

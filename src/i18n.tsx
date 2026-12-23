@@ -265,6 +265,8 @@ const he = {
   boardOpening: "פתיח הלוח: סערה והספינה מפליגה",
   loginOpening: "מסך הכניסה עם הסמל עולה (הקודם)",
   loginShipOpening: "מסך הכניסה עם הספינה (חדש)",
+  reminderLate: "תזכורת: עבר תאריך היעד של",
+  reminderSoon: "תזכורת: מתקרב תאריך היעד של",
 };
 
 const en: typeof he = {
@@ -530,6 +532,8 @@ const en: typeof he = {
   boardOpening: "Board opening: storm and the ship sailing in",
   loginOpening: "Sign-in with the emblem rising (previous)",
   loginShipOpening: "Sign-in with the ship (new)",
+  reminderLate: "Reminder: past due:",
+  reminderSoon: "Reminder: due soon:",
 };
 
 export type Strings = typeof he;

@@ -379,6 +379,17 @@ export async function sendNotification(toUid: string, n: Omit<AppNotification, '
   commit();
 }
 
+export async function ensureReminder(userId: string, card: { boardId: string; id: string; title: string; dueDate: number | null }, boardTitle: string) {
+  if (!card.dueDate) return;
+  const id = `rem_${card.boardId}_${card.id}_${card.dueDate}`;
+  if (db.notifications?.[id]) return;
+  db.notifications = {
+    ...(db.notifications ?? {}),
+    [id]: { id, toUid: userId, type: 'reminder', boardId: card.boardId, cardId: card.id, cardTitle: card.title, boardTitle, fromName: '', dueDate: card.dueDate, read: false, createdAt: Date.now() },
+  };
+  commit();
+}
+
 export async function markNotificationsRead(_userId: string, ids: string[], read = true) {
   ids.forEach((id) => db.notifications?.[id] && (db.notifications[id].read = read));
   commit();

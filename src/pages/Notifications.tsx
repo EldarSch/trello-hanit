@@ -4,7 +4,6 @@ import { useWs } from '../hooks';
 import { markNotificationsRead } from '../data';
 import { openCard } from '../router';
 import { offerUndo } from '../undo';
-import TaskRow from '../components/TaskRow';
 import Icon from '../components/Icon';
 import PageFrame, { BadgeIcon, Empty, Num, Tabs } from '../components/PageFrame';
 
@@ -12,11 +11,11 @@ type Filter = 'new' | 'seen' | '';
 
 /**
  * Notifications, like the design: unread / read / all, mark each one, or all at once (with undo).
- * Reminders (my tasks that are late or due within a day) stay on top while they are relevant.
+ * Reminders (my tasks that are late or due within a day) are notifications like the rest.
  */
 export default function Notifications() {
   const { t, lang } = useI18n();
-  const { user, notifications, reminders } = useWs();
+  const { user, notifications } = useWs();
   const [filter, setFilter] = useState<Filter>('new');
   const unread = notifications.filter((n) => !n.read);
   const shown = notifications.filter((n) => (filter === 'new' ? !n.read : filter === 'seen' ? n.read : true));
@@ -68,19 +67,6 @@ export default function Notifications() {
         ]}
       />
 
-      {filter !== 'seen' && reminders.length > 0 && (
-        <section className="group late">
-          <h2>
-            {t.reminders} <Num n={reminders.length} />
-          </h2>
-          <div className="tiles">
-            {reminders.map((c) => (
-              <TaskRow key={c.boardId + c.id} card={c} />
-            ))}
-          </div>
-        </section>
-      )}
-
       {shown.length > 0 ? (
         <div className="alert-list">
           {shown.map((n) => (
@@ -93,7 +79,7 @@ export default function Notifications() {
                   openCard(n.boardId, n.cardId);
                 }}
               >
-                <BadgeIcon icon={n.type === 'assigned' ? 'tasks' : 'chat'} />
+                <BadgeIcon icon={n.type === 'reminder' ? 'clock' : n.type === 'assigned' ? 'tasks' : 'chat'} tone={n.type === 'reminder' ? 'coral' : 'aqua'} />
                 <span className="who">
                   <span className="alert-state">
                     {n.read ? (
@@ -108,10 +94,17 @@ export default function Notifications() {
                       </>
                     )}
                   </span>
-                  <span className="literal">
-                    <b dir="auto">{n.fromName}</b> {n.type === 'assigned' ? t.notifAssigned : t.notifComment}{' '}
-                    <b dir="auto">{n.cardTitle}</b>
-                  </span>
+                  {n.type === 'reminder' ? (
+                    <span className="literal">
+                      {(n.dueDate ?? 0) < Date.now() ? t.reminderLate : t.reminderSoon} <b dir="auto">{n.cardTitle}</b>
+                      {n.dueDate ? ` · ${formatDate(n.dueDate, lang, true)}` : ''}
+                    </span>
+                  ) : (
+                    <span className="literal">
+                      <b dir="auto">{n.fromName}</b> {n.type === 'assigned' ? t.notifAssigned : t.notifComment}{' '}
+                      <b dir="auto">{n.cardTitle}</b>
+                    </span>
+                  )}
                   {n.text && (
                     <span className="literal notif-text" dir="auto">
                       “{n.text}”
