@@ -281,3 +281,5 @@ dialog.sheet .content p { margin: 0; }
 .manage-list .person-edit { flex-wrap: wrap; }
 .manage-list .person-edit .why { flex-basis: 100%; color: var(--coral, #ff8a7a); font-size: 13px; padding-inline-start: 52px; }
 .manage-list .admin-switch[aria-disabled="true"] { opacity: .5; }
+/* board menu from the banner: drawn on top of everything, under the board name */
+.popover.floating { position: fixed; z-index: 850; max-width: calc(100vw - 16px); max-height: min(60vh, calc(100dvh - 140px)); }
