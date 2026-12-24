@@ -277,6 +277,8 @@ const he = {
   cantRemoveOwnAdmin: "אי אפשר להוריד לעצמך את הניהול",
   adminNeedsSignIn: "אפשר להפוך למנהל רק מי שכבר נכנס לאפליקציה",
   adminFailed: "השינוי לא נשמר. נסה שוב",
+  pushEnableFirst: "ההתראות לא מופעלות בטלפון הזה. לחץ קודם על \"הפעל התראות\"",
+  pushTestFailed: "שליחת התראת הבדיקה נכשלה. נסה שוב",
 };
 
 const en: typeof he = {
@@ -554,6 +556,8 @@ const en: typeof he = {
   cantRemoveOwnAdmin: "You can't remove your own admin role",
   adminNeedsSignIn: "Only people who have signed in can become admins",
   adminFailed: "The change wasn't saved. Try again",
+  pushEnableFirst: "Notifications aren't on for this phone. Tap \"Turn on notifications\" first",
+  pushTestFailed: "The test notification couldn't be sent. Try again",
 };
 
 export type Strings = typeof he;

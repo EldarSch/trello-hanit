@@ -269,12 +269,17 @@ function PushSettings() {
             className="sub"
             disabled={busy}
             onClick={async () => {
+              // the test only reaches phones where notifications are turned on (after re-adding the
+              // app to an iPhone home screen they must be turned on again)
+              if (state !== 'on') return setTestMsg(t.pushEnableFirst);
               setTestMsg('…');
               try {
                 const r = await testPush();
-                setTestMsg(r ? t.pushTestResult.replace('{sent}', String(r.sent)).replace('{devices}', String(r.devices)) : t.pushFailed);
-              } catch {
-                setTestMsg(t.pushFailed);
+                setTestMsg(
+                  !r ? t.pushTestFailed : r.devices === 0 ? t.pushEnableFirst : t.pushTestResult.replace('{sent}', String(r.sent)).replace('{devices}', String(r.devices)),
+                );
+              } catch (e) {
+                setTestMsg(t.pushTestFailed + ' (' + String((e as Error)?.message || e) + ')');
               }
             }}
           >

@@ -9,9 +9,8 @@ self.addEventListener('push', (event) => {
   const d = payload.data || payload.notification || payload;
   event.waitUntil(
     (async () => {
-      // The app is open and in front: it already shows the notification itself.
-      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      if (wins.some((w) => w.focused && w.visibilityState === 'visible')) return;
+      // Always show it, even while the app is open: iPhones cancel the phone's notification
+      // sign-up after a few pushes that showed nothing, and the test button is pressed inside the app.
       await self.registration.showNotification(d.title || 'חנית', {
         body: d.body || '',
         icon: '/icon-192.png',

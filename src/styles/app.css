@@ -255,7 +255,7 @@ dialog.sheet .content p { margin: 0; }
 .board-settings hr { border: 0; border-top: 1px solid #91b9d029; margin: 8px 0; }
 
 /* settings page */
-.select-option select { width: auto; max-width: 48%; min-height: 38px; padding: 4px 10px; margin-inline-start: auto; }
+.select-option select { width: auto; max-width: 48%; min-height: 38px; padding: 4px 12px 4px 34px; margin-inline-start: auto; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .pad-note { padding: 16px 18px; margin: 0; display: flex; gap: 8px; align-items: flex-start; }
 .dept-rows { display: grid; gap: 8px; }
 .dept-row { display: flex; gap: 8px; align-items: center; }
