@@ -27,21 +27,41 @@ function mark() {
   played = true;
 }
 
+/** Take away the dark cover put up by index.html (once the opening shows, or when none will). */
+export function dropCover() {
+  const c = document.getElementById('opening-cover');
+  if (!c) return;
+  // let the opening paint its first frame underneath, then fade the cover out
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      c.style.opacity = '0';
+      setTimeout(() => c.remove(), 260);
+    }),
+  );
+}
+
 /** Storm, then the ship sails into the board banner. */
 export function maybePlayBoardOpening() {
-  if (!due()) return false;
-  // wait until nothing is being edited or dragged
-  if (document.querySelector('dialog[open],.dragging,.sliding')) return false;
+  if (!due() || document.querySelector('dialog[open],.dragging,.sliding')) {
+    // nothing to play (or something is being edited or dragged): just show the app
+    dropCover();
+    return false;
+  }
   mark();
   playBoardOpening();
+  dropCover();
   return true;
 }
 
 /** The emblem rising on the sign-in screen (counts as this launch's opening). */
 export function maybePlayLoginOpening() {
-  if (!due()) return false;
+  if (!due()) {
+    dropCover();
+    return false;
+  }
   mark();
   playSignInOpening();
+  dropCover();
   return true;
 }
 

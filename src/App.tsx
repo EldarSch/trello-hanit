@@ -18,11 +18,25 @@ import OverviewPage from './pages/OverviewPage';
 import Welcome from './components/Welcome';
 import { brand } from './brand';
 import { useRemoved } from './data';
+import { useEffect } from 'react';
+import { dropCover } from './scene/openingPolicy';
+
+/** On screens without an opening animation, take the start-up cover away at once. */
+function NoOpening() {
+  useEffect(dropCover, []);
+  return null;
+}
 
 export default function App() {
   const { user, loading } = useAuth();
   const { t } = useI18n();
-  if (!isConfigured) return <div className="center-msg">{t.notConfigured}</div>;
+  if (!isConfigured)
+    return (
+      <div className="center-msg">
+        <NoOpening />
+        {t.notConfigured}
+      </div>
+    );
   if (loading)
     return (
       <div className="boot" aria-label={t.loading}>
@@ -46,6 +60,7 @@ function SignedIn() {
       <div className="choose-screen">
         <div className="choose-card panel removed-screen">
           <img src={brand.logo} alt="" />
+          <NoOpening />
           <p className="choose-hint">{t.removedFromTeam}</p>
           <button type="button" className="primary" onClick={logout}>
             {t.signOut}
@@ -55,7 +70,13 @@ function SignedIn() {
     );
   }
   // First sign-in: pick your name before anything else
-  if (ws.me && !ws.me.nameChosen && ws.me.uid === ws.user?.uid) return <ChooseName users={ws.users} />;
+  if (ws.me && !ws.me.nameChosen && ws.me.uid === ws.user?.uid)
+    return (
+      <>
+        <NoOpening />
+        <ChooseName users={ws.users} />
+      </>
+    );
 
   let content: JSX.Element | null;
   if (page === 'board' && boardId) content = <BoardPage key={boardId} boardId={boardId} openCardId={cardId} />;
@@ -76,6 +97,7 @@ function SignedIn() {
     <WorkspaceCtx.Provider value={ws}>
       <Shell page={page} badge={ws.badge}>
         {content}
+        {content && content.type !== BoardPage && <NoOpening />}
         {onBoard && <Welcome />}
       </Shell>
     </WorkspaceCtx.Provider>

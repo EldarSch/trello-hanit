@@ -11,6 +11,19 @@
     <title>חנית - לוח משימות</title>
   </head>
   <body>
+    <!-- Covers the app from the very first frame on a fresh open, until the opening animation takes over
+         (so the board never flashes before the ship). Not shown when opening straight on a task. -->
+    <div id="opening-cover" style="position:fixed;inset:0;z-index:2147483000;background:#021226;transition:opacity .25s"></div>
+    <script>
+      (function () {
+        var c = document.getElementById('opening-cover');
+        var skip = /\/c\//.test(location.hash) || document.hidden ||
+          (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+        try { skip = skip || localStorage.getItem('hanit-no-opening') === '1'; } catch (e) {}
+        if (skip) c.remove();
+        else setTimeout(function () { if (c.parentNode) c.remove(); }, 8000); // never stay stuck
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
